@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="tl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1e3a">
+  <title>GDI Korea Survival Quiz — 90% ng Pinoy sa Korea, mali ang sagot dito!</title>
+  <meta name="description" content="5 quick questions about totoong buhay ng Pinoy sa Korea — NHI, 산재보험, visa, savings, at loan. 1 minute quiz lang! Libreng sample plan sa dulo.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="90% ng Pinoy sa Korea, mali ang sagot dito! 🇰🇷">
+  <meta property="og:description" content="5 Quick Questions · 1 Minute Quiz — kaya mo bang makuha ang 5/5?">
+  <meta property="og:url" content="https://istariray.github.io/gdi-workboard/quiz/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ START SCREEN ============ -->
+  <section class="screen" id="screen-start">
+    <header class="hero">
+      <span class="brand-pill">
+        <svg class="brand-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5l8-3z"/>
+          <path d="M8.5 12l2.5 2.5 4.5-5"/>
+        </svg>
+        <span>GDI · KOREA SURVIVAL QUIZ</span>
+      </span>
+
+      <div class="hero-art" aria-hidden="true">
+        <span class="art-main">🎯</span>
+        <span class="art-float a1">🇰🇷</span>
+        <span class="art-float a2">🏥</span>
+        <span class="art-float a3">💰</span>
+      </div>
+
+      <h1>90% ng Pinoy sa Korea, <span class="gold">mali ang sagot dito!</span> 🇰🇷</h1>
+      <p class="subtitle">5 Quick Questions · 1 Minute Quiz</p>
+    </header>
+
+    <div class="card start-card">
+      <p class="lede">5 tanong lang tungkol sa totoong buhay ng Pinoy sa Korea — NHI, 산재보험, visa, savings, at loan. Kaya mo bang makuha lahat? 😎</p>
+      <ul class="perks">
+        <li>⏱️ 1 minute lang</li>
+        <li>🎯 5 questions</li>
+        <li>🎁 Libreng sample plan sa dulo</li>
+      </ul>
+      <button type="button" class="btn btn-gold btn-xl" id="start-btn">Simulan ang Quiz 🚀</button>
+      <p class="start-note">No sign-up · Walang bayad · Laro lang po! 😄</p>
+    </div>
+
+    <footer class="foot">
+      <p class="foot-brand">GDI – Global Dream Insurance</p>
+      <p>010-5346-7600 · 010-5167-2686</p>
+    </footer>
+  </section>
+
+  <!-- ============ QUIZ SCREEN ============ -->
+  <section class="screen" id="screen-quiz" hidden>
+    <header class="quiz-top">
+      <div class="top-row">
+        <span class="brand-mini">GDI · KOREA SURVIVAL QUIZ</span>
+        <span class="q-count" id="q-count">Question 1 / 5</span>
+      </div>
+      <div class="progress" id="progress" role="progressbar" aria-label="Quiz progress" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <div class="stat-row">
+        <span class="stat" id="score-chip">⭐ Score 0</span>
+        <span class="stat combo" id="combo-chip">🔥 Combo x0</span>
+      </div>
+    </header>
+
+    <main class="card q-card">
+      <span class="cat-pill" id="q-cat">NHI · Health Insurance</span>
+      <h2 class="q-text" id="q-text">Question text</h2>
+
+      <div class="choices" role="group" aria-label="Sagot: O o X">
+        <button type="button" class="choice choice-o" id="choice-true" data-ans="true" aria-pressed="false">
+          <span class="choice-mark" aria-hidden="true">O</span>
+          <span class="choice-txt"><b>Oo</b><small>Tama</small></span>
+        </button>
+        <button type="button" class="choice choice-x" id="choice-false" data-ans="false" aria-pressed="false">
+          <span class="choice-mark" aria-hidden="true">X</span>
+          <span class="choice-txt"><b>Hindi</b><small>Mali</small></span>
+        </button>
+      </div>
+
+      <div class="feedback" id="feedback" hidden aria-live="polite">
+        <div class="fb-head">
+          <span class="fb-badge" id="fb-badge"></span>
+          <span class="fb-answer" id="fb-answer"></span>
+        </div>
+        <p class="fb-text" id="fb-text"></p>
+      </div>
+
+      <button type="button" class="btn btn-navy btn-lg next-btn" id="next-btn" hidden>Next Question →</button>
+    </main>
+
+    <footer class="foot">
+      <p class="foot-brand">GDI – Global Dream Insurance</p>
+      <p>010-5346-7600 · 010-5167-2686</p>
+    </footer>
+  </section>
+
+  <!-- ============ RESULT SCREEN ============ -->
+  <section class="screen" id="screen-result" hidden>
+    <header class="hero result-hero">
+      <span class="brand-pill">
+        <svg class="brand-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5l8-3z"/>
+          <path d="M8.5 12l2.5 2.5 4.5-5"/>
+        </svg>
+        <span>GDI · KOREA SURVIVAL QUIZ</span>
+      </span>
+
+      <div class="score-ring" aria-label="Total score">
+        <span class="score-num" id="result-score">0</span>
+        <span class="score-den">/ 5</span>
+      </div>
+      <h2 class="result-title" id="result-title"></h2>
+      <p class="result-sub" id="result-sub"></p>
+      <ul class="dots" id="result-dots" aria-label="Sagot per question"></ul>
+      <p class="result-stats" id="result-stats"></p>
+    </header>
+
+    <section class="card gap-card" aria-labelledby="gap-title">
+      <h3 class="gap-title" id="gap-title">Mga na-miss mo na gap 👀</h3>
+      <p class="gap-sub" id="gap-sub"></p>
+      <ul class="gap-list" id="gap-list"></ul>
+      <p class="perfect-note" id="perfect-note" hidden></p>
+      <div class="known-wrap" id="known-wrap" hidden>
+        <p class="known-title">Alam mo na ✓</p>
+        <div class="known-chips" id="known-chips"></div>
+      </div>
+    </section>
+
+    <section class="card cta-card">
+      <p class="cta-lead">Handa ka na bang malaman ang exact plan para sa'yo? <b>LIBRE</b> lang po — walang bayad, walang commitment! 😊</p>
+      <div class="cta-stack">
+        <a class="btn btn-gold btn-lg btn-cta" id="cta-sample-plan" href="https://istariray.github.io/gdi-workboard/sample-plan/" target="_blank" rel="noopener">Kunin ang LIBRENG Sample Plan Ko&nbsp;→</a>
+        <p class="cta-note">1 minute lang na form · bagong tab</p>
+        <a class="btn btn-outline btn-lg btn-cta" id="cta-messenger" href="https://m.me/114087401586575" target="_blank" rel="noopener">Mag-message sa GDI Messenger 💬</a>
+        <button type="button" class="btn btn-again" id="again-btn">Play Again 🔄</button>
+      </div>
+
+      <div class="contact-box">
+        <h3>May tanong po? · Contact GDI</h3>
+        <a class="tel" href="tel:+821053467600">010-5346-7600</a>
+        <a class="tel" href="tel:+821051672686">010-5167-2686</a>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p class="foot-brand">GDI – Global Dream Insurance</p>
+      <p>010-5346-7600 · 010-5167-2686</p>
+    </footer>
+  </section>
+
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
