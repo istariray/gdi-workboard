@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1e3a">
+  <title>GDI – Libreng Sample Plan &amp; Consultation Request</title>
+  <meta name="description" content="GDI – Global Dream Insurance: FREE personalized sample plan & 2nd phone consultation request form (English / Tagalog).">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="brand">
+      <svg class="brand-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5l8-3z"/>
+        <path d="M8.5 12l2.5 2.5 4.5-5"/>
+      </svg>
+      <span>GDI · GLOBAL DREAM INSURANCE</span>
+    </div>
+    <h1>Libreng Sample Plan <span class="h1-gold">&amp; Consultation Request</span></h1>
+    <p class="hero-en">FREE personalized insurance sample plan + 2nd phone consultation</p>
+    <p class="hero-tl" lang="tl">Libreng customized na sample plan + 2nd phone consultation</p>
+    <ul class="hero-points">
+      <li>LIBRE · FREE</li>
+      <li>~1 MINUTO</li>
+      <li>2ND CALL</li>
+    </ul>
+  </header>
+
+  <section class="intro card" id="intro" aria-label="About this form">
+    <p lang="tl" class="intro-tl">Gusto mo bang malaman kung magkano at ano ang coverage para sa iyo? Punan lang po ang maikling form na ito (mga 1 minuto). Ipapadala namin sa inyo ang <b>LIBRENG customized sample plan</b>, at tatawagan namin kayo para sa inyong <b>2nd phone consultation</b> sa oras na pinili ninyo.</p>
+    <p class="intro-en">Want to know how much and what coverage fits you? Fill in this short form (about 1 minute). We will send you a <b>FREE personalized sample plan</b> and call you for your <b>2nd phone consultation</b> at the time you choose.</p>
+  </section>
+
+  <form id="request-form" class="card form" novalidate>
+
+    <!-- 1. Full Name -->
+    <div class="field">
+      <label class="flabel" for="full_name">Full Name <span class="tl">(Buong Pangalan)</span> <span class="req" aria-hidden="true">*</span></label>
+      <input id="full_name" name="full_name" type="text" autocomplete="name" autocapitalize="words" maxlength="120" placeholder="Juan Dela Cruz" aria-required="true" aria-describedby="hint_full_name err_full_name">
+      <p class="hint" id="hint_full_name">Tulad ng nakasulat sa ARC o passport · As shown on your ARC or passport</p>
+      <p class="error" id="err_full_name" role="alert" hidden></p>
+    </div>
+
+    <!-- 2. Facebook Name -->
+    <div class="field">
+      <label class="flabel" for="facebook_name">Facebook Name <span class="tl">(Pangalan sa Facebook)</span> <span class="req" aria-hidden="true">*</span></label>
+      <input id="facebook_name" name="facebook_name" type="text" autocomplete="off" autocapitalize="words" maxlength="120" placeholder="Juan Cruz PH" aria-required="true" aria-describedby="hint_facebook_name err_facebook_name">
+      <p class="hint" id="hint_facebook_name">Pangalan sa Facebook profile ninyo para ma-match namin ang mensahe ninyo · Name on your Facebook profile</p>
+      <p class="error" id="err_facebook_name" role="alert" hidden></p>
+    </div>
+
+    <!-- 3. Mobile Number -->
+    <div class="field">
+      <label class="flabel" for="mobile_number">Mobile Number in Korea <span class="tl">(Numero ng Cellphone sa Korea)</span> <span class="req" aria-hidden="true">*</span></label>
+      <input id="mobile_number" name="mobile_number" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-1234-5678" aria-required="true" aria-describedby="hint_mobile_number err_mobile_number">
+      <p class="hint" id="hint_mobile_number">010-XXXX-XXXX · Numero na ginagamit ninyo sa Korea para matawagan o ma-text kayo</p>
+      <p class="error" id="err_mobile_number" role="alert" hidden></p>
+    </div>
+
+    <!-- 4. Date of Birth & Gender -->
+    <fieldset class="field">
+      <legend class="flabel">Date of Birth &amp; Gender <span class="tl">(Petsa ng Kapanganakan at Kasarian)</span> <span class="req" aria-hidden="true">*</span></legend>
+      <div class="row-2">
+        <div class="sub">
+          <label class="sub-label" for="dob">Birth date <span class="tl">(Petsa)</span></label>
+          <input id="dob" name="dob" type="date" min="1900-01-01" aria-required="true">
+        </div>
+        <div class="sub">
+          <span class="sub-label" id="gender_label">Gender <span class="tl">(Kasarian)</span></span>
+          <div class="seg" role="radiogroup" aria-labelledby="gender_label">
+            <label><input type="radio" name="gender" value="Male"><span>Male</span></label>
+            <label><input type="radio" name="gender" value="Female"><span>Female</span></label>
+          </div>
+        </div>
+      </div>
+      <p class="hint">Kailangan po ito para sa tamang premium estimate · Needed for an accurate sample plan</p>
+      <p class="error" id="err_dob_gender" role="alert" hidden></p>
+    </fieldset>
+
+    <!-- 5. Visa Type -->
+    <div class="field">
+      <label class="flabel" for="visa_type">Visa Type <span class="tl">(Uri ng Visa)</span></label>
+      <div class="select-wrap">
+        <select id="visa_type" name="visa_type" aria-describedby="err_visa_type">
+          <option value="">— Piliin / Select —</option>
+          <option value="E-9">E-9</option>
+          <option value="E-7">E-7</option>
+          <option value="F-6">F-6</option>
+          <option value="D-2">D-2</option>
+          <option value="Others">Others (Iba pa)</option>
+        </select>
+      </div>
+      <div id="visa_other_wrap" class="sub" hidden>
+        <label class="sub-label" for="visa_other">Please specify <span class="tl">(Isulat po)</span></label>
+        <input id="visa_other" name="visa_other" type="text" maxlength="60" placeholder="e.g. F-4, C-3, E-2 ..." aria-describedby="err_visa_type">
+      </div>
+      <p class="error" id="err_visa_type" role="alert" hidden></p>
+    </div>
+
+    <!-- 6. Interested in -->
+    <fieldset class="field">
+      <legend class="flabel">What are you interested in? <span class="tl">(Anong plano ang gusto mong makita?)</span></legend>
+      <p class="hint">Puwedeng pumili ng higit sa isa · Choose one or more</p>
+      <div class="chips">
+        <label class="chip">
+          <input type="checkbox" name="interested_plans" value="Savings Plan">
+          <span class="chip-txt"><b>Savings Plan</b><small>Perang pinag-iipunan</small></span>
+        </label>
+        <label class="chip">
+          <input type="checkbox" name="interested_plans" value="Health &amp; Medical">
+          <span class="chip-txt"><b>Health &amp; Medical</b><small>Kalusugan at medical</small></span>
+        </label>
+        <label class="chip">
+          <input type="checkbox" name="interested_plans" value="Accident &amp; Life">
+          <span class="chip-txt"><b>Accident &amp; Life</b><small>Aksidente at buhay</small></span>
+        </label>
+        <label class="chip">
+          <input type="checkbox" name="interested_plans" value="Loan Inquiry">
+          <span class="chip-txt"><b>Loan Inquiry</b><small>Tanong tungkol sa loan</small></span>
+        </label>
+        <label class="chip">
+          <input type="checkbox" name="interested_plans" value="Not sure yet">
+          <span class="chip-txt"><b>Not sure yet</b><small>Hindi pa sigurado — recommend po namin</small></span>
+        </label>
+      </div>
+    </fieldset>
+
+    <!-- 7. Best call time -->
+    <fieldset class="field">
+      <legend class="flabel">Best time for a 2nd call <span class="tl">(Pinakamagandang oras para tawagan ka)</span></legend>
+      <div class="chips grid2">
+        <label class="chip chip-radio">
+          <input type="radio" name="best_call_time" value="Morning 9-12">
+          <span class="chip-txt"><b>Morning 9-12</b><small>Umaga</small></span>
+        </label>
+        <label class="chip chip-radio">
+          <input type="radio" name="best_call_time" value="Afternoon 12-6">
+          <span class="chip-txt"><b>Afternoon 12-6</b><small>Hapon</small></span>
+        </label>
+        <label class="chip chip-radio">
+          <input type="radio" name="best_call_time" value="Evening 6-9">
+          <span class="chip-txt"><b>Evening 6-9</b><small>Gabi</small></span>
+        </label>
+        <label class="chip chip-radio">
+          <input type="radio" name="best_call_time" value="Weekend">
+          <span class="chip-txt"><b>Weekend</b><small>Sabado / Linggo</small></span>
+        </label>
+      </div>
+    </fieldset>
+
+    <!-- 8. Notes -->
+    <div class="field">
+      <label class="flabel" for="notes">Questions or monthly budget in mind <span class="tl">(May tanong ka ba o target na buwanang hulog?)</span> <span class="opt">(Optional)</span></label>
+      <textarea id="notes" name="notes" rows="3" maxlength="2000" placeholder="e.g. Target: 50,000 KRW / month · May tanong po ba kayo?"></textarea>
+    </div>
+
+    <p class="consent">Ginagamit lang po namin ang impormasyon ninyo para sa inyong sample plan at 2nd phone consultation. · We only use your details to prepare your sample plan and contact you.</p>
+
+    <div class="form-error" id="form-error" role="alert" hidden></div>
+
+    <button type="submit" class="btn-primary" id="submit-btn">
+      <span class="spinner" aria-hidden="true" hidden></span>
+      <span class="btn-label">Ipadala · Send Request</span>
+    </button>
+  </form>
+
+  <!-- Success -->
+  <section class="card success" id="success" hidden aria-live="polite">
+    <div class="check" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+    </div>
+    <h2>Salamat po! Natanggap na ang request ninyo.</h2>
+    <p class="success-en">Thank you! Your request has been received.</p>
+    <p lang="tl">Ipapa-review po namin ang mga sagot ninyo at kokontakin kayo sa loob ng <b>24 oras</b> para sa inyong <b>LIBRENG sample plan</b> at 2nd phone consultation sa oras na pinili ninyo.</p>
+    <p class="en">We will review your answers and contact you within <b>24 hours</b> with your <b>FREE sample plan</b> and to confirm your 2nd phone consultation.</p>
+
+    <div class="contact-box">
+      <h3>May tanong po? · Questions? Contact GDI</h3>
+      <a class="tel" href="tel:+821053467600">010-5346-7600</a>
+      <a class="tel" href="tel:+821051672686">010-5167-2686</a>
+    </div>
+
+    <button type="button" class="btn-secondary" id="again-btn">Mag-submit ng iba · Submit another request</button>
+  </section>
+
+  <footer class="foot">
+    <p class="foot-brand">GDI – Global Dream Insurance</p>
+    <p>010-5346-7600 · 010-5167-2686</p>
+  </footer>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
