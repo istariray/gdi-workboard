@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b3a3d">
+  <title>내 암보험, 지금 치료 환경에도 든든한가요? · 8문제 점검</title>
+  <meta name="description" content="산정특례·중입자치료·해외 원정 치료… 뉴스에서 본 이야기 중 내 암보험에 실제로 해당되는 것만 골라 담은 8문제 점검. 약 1분 30초, 정답과 해설을 바로 확인해 보세요.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="내 암보험, 지금 치료 환경에도 든든한가요? · 8문제 점검">
+  <meta property="og:description" content="팩트 체크 5문제 + 마음 점검 3문제, 약 1분 30초. 내 암 치료 대비를 차분히 점검해 보세요.">
+  <meta property="og:url" content="https://istariray.github.io/gdi-workboard/cancer-quiz/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230b3a3d'/%3E%3Cpath d='M50 26c8-9 24-6 24 10 0 15-18 26-24 32-6-6-24-17-24-32 0-16 16-19 24-10z' fill='%23e8641a'/%3E%3Cpath d='M38 52l8 8 16-18' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ============ 1. 시작 화면 ============ -->
+  <section class="screen" id="screen-start">
+    <header class="hero">
+      <span class="kicker">암 치료 대비 점검 · 8문제</span>
+      <div class="hero-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="56" height="56" fill="none">
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="currentColor" opacity=".08"/>
+          <path d="M32 17c5.6-6.2 16.8-4.1 16.8 7 0 10.5-12.6 18.2-16.8 22.4-4.2-4.2-16.8-11.9-16.8-22.4 0-11.1 11.2-13.2 16.8-7z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M25 32.5l5 5 9.5-10.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h1>암 치료는 바뀌었는데,<br><span class="accent">내 암보험</span>은 그대로인가요?</h1>
+      <p class="hero-sub">산정특례, 중입자치료, 해외 원정 치료…<br>뉴스에서 보던 얘기 중 <b>내 보험에 실제로 해당되는 것</b>만 골라 담았습니다.</p>
+    </header>
+
+    <div class="card start-card">
+      <ul class="perks">
+        <li>
+          <span class="perk-ico" aria-hidden="true">1</span>
+          <div><b>팩트 체크 5문제</b><small>O/X를 고르면 정답과 1~2줄 해설이 바로 나옵니다.</small></div>
+        </li>
+        <li>
+          <span class="perk-ico" aria-hidden="true">2</span>
+          <div><b>마음 점검 3문제</b><small>정답 없이, 지금 생각에 가장 가까운 것을 고르시면 됩니다.</small></div>
+        </li>
+        <li>
+          <span class="perk-ico" aria-hidden="true">3</span>
+          <div><b>점검 결과 정리</b><small>내 점수와 틀린 문항의 핵심, 내 상황에 맞는 방향 두 가지를 보여 드립니다.</small></div>
+        </li>
+      </ul>
+      <button type="button" class="btn btn-primary btn-xl" id="start-btn">점검 시작하기</button>
+      <p class="start-note">회원가입 없이, 약 1분 30초면 끝납니다.</p>
+    </div>
+
+    <footer class="foot">
+      <p>이 콘텐츠는 일반적인 정보 제공을 목적으로 하며, 특정 상품의 가입을 권유하거나 보장을 확정하지 않습니다. 개별 보험의 보장 여부와 금액은 약관 및 인수 조건에 따라 달라집니다.</p>
+    </footer>
+  </section>
+
+  <!-- ============ 2. 퀴즈 화면 ============ -->
+  <section class="screen" id="screen-quiz" hidden>
+    <header class="quiz-top">
+      <div class="top-row">
+        <span class="part-label" id="part-label">팩트 체크</span>
+        <span class="q-count" id="q-count">1 / 8</span>
+      </div>
+      <div class="progress" role="progressbar" aria-label="진행률" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" id="progress">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <div class="steps" id="steps" aria-hidden="true"></div>
+    </header>
+
+    <main class="card q-card">
+      <div class="q-meta">
+        <span class="q-badge" id="q-badge">Q1</span>
+        <span class="q-part" id="q-part">팩트 체크</span>
+      </div>
+      <h2 class="q-text" id="q-text"></h2>
+      <p class="q-hint" id="q-hint" hidden></p>
+
+      <div class="choices choices-ox" id="choices-ox" role="group" aria-label="O 또는 X 선택" hidden>
+        <button type="button" class="choice choice-o" data-value="O">
+          <span class="choice-mark" aria-hidden="true">O</span>
+          <span class="choice-sub">그렇다</span>
+        </button>
+        <button type="button" class="choice choice-x" data-value="X">
+          <span class="choice-mark" aria-hidden="true">X</span>
+          <span class="choice-sub">아니다</span>
+        </button>
+      </div>
+
+      <div class="choices choices-list" id="choices-list" role="group" aria-label="보기 선택" hidden></div>
+
+      <div class="feedback" id="feedback" hidden aria-live="polite">
+        <div class="fb-head">
+          <span class="fb-icon" id="fb-icon" aria-hidden="true"></span>
+          <span class="fb-title" id="fb-title"></span>
+          <span class="fb-answer" id="fb-answer"></span>
+        </div>
+        <div class="fb-body">
+          <span class="fb-tag">해설</span>
+          <p class="fb-text" id="fb-text"></p>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-lg next-btn" id="next-btn" hidden>다음 문제 →</button>
+    </main>
+
+    <footer class="foot">
+      <p>이 콘텐츠는 일반적인 정보 제공을 목적으로 하며, 개별 보험의 보장 여부와 금액은 약관 및 인수 조건에 따라 달라집니다.</p>
+    </footer>
+  </section>
+
+  <!-- ============ 3. 브릿지 화면 (8번 직후) ============ -->
+  <section class="screen" id="screen-bridge" hidden>
+    <div class="bridge-wrap">
+      <span class="kicker">마지막 안내</span>
+      <h2 class="bridge-title">그래서 어떻게 해야 하나?</h2>
+      <p class="bridge-body">바로 상담 신청을 하세요.<br>보험료 부담을 늘리지 않고 보장을 키우는 좋은 방법을 알려드립니다.</p>
+      <button type="button" class="btn btn-cta btn-xxl" id="bridge-cta">상담예약</button>
+      <p class="bridge-note">버튼을 누르면 내 점수와 맞춤 안내, 상담예약 폼이 이어집니다.</p>
+      <button type="button" class="link-btn" id="bridge-result-first">결과부터 먼저 볼게요</button>
+    </div>
+  </section>
+
+  <!-- ============ 4. 결과 화면 ============ -->
+  <section class="screen" id="screen-result" hidden>
+    <header class="result-hero">
+      <span class="kicker">점검 결과</span>
+      <h2 class="result-title" id="result-title">내 암 치료 대비 점수</h2>
+      <div class="score-ring" id="score-ring" aria-label="내 암 치료 대비 점수">
+        <div class="score-inner">
+          <span class="score-num" id="result-score">0</span>
+          <span class="score-den">/ 100점</span>
+        </div>
+      </div>
+      <p class="result-sub" id="result-sub"></p>
+      <ul class="dots" id="result-dots" aria-label="문항별 정답 여부"></ul>
+    </header>
+
+    <section class="card" aria-labelledby="wrong-title">
+      <h3 class="card-title" id="wrong-title">틀린 문항 핵심 요약</h3>
+      <ul class="wrong-list" id="wrong-list"></ul>
+      <p class="perfect-note" id="perfect-note" hidden>틀린 문항이 없습니다. 모든 팩트를 정확히 알고 계세요.</p>
+    </section>
+
+    <section class="card" aria-labelledby="comment-title">
+      <h3 class="card-title" id="comment-title">내 응답에 맞춘 한마디</h3>
+      <ul class="comment-list" id="comment-list"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="dir-title">
+      <h3 class="card-title" id="dir-title">내게 맞는 방향, 두 가지</h3>
+      <p class="card-sub">어느 쪽이 정답은 아닙니다. 지금 상황에 맞는 쪽을 고르시면 됩니다.</p>
+      <div class="dir-list">
+        <article class="dir-card" id="dir-1">
+          <div class="dir-head">
+            <span class="dir-num">①</span>
+            <h4>진단비 집중형</h4>
+            <span class="dir-tag" id="dir-tag-1" hidden>먼저 살펴볼 방향</span>
+          </div>
+          <p class="dir-lead">자잘한 특약은 정리하고, <b>암 진단비를 크게</b></p>
+          <p class="dir-desc">입원일당·방사선치료처럼 쓰임이 줄어든 특약에 내는 보험료를 줄이고, 그만큼을 암 진단비에 집중합니다. 진단비는 치료비뿐 아니라 생활비·해외 치료비로도 현금처럼 쓸 수 있습니다.</p>
+        </article>
+        <article class="dir-card" id="dir-2">
+          <div class="dir-head">
+            <span class="dir-num">②</span>
+            <h4>하이브리드형</h4>
+            <span class="dir-tag" id="dir-tag-2" hidden>먼저 살펴볼 방향</span>
+          </div>
+          <p class="dir-lead">암 진단비 + <b>비급여 주요치료비 1개</b></p>
+          <p class="dir-desc">든든한 암 진단비에, 중입자치료·비급여 신약처럼 실손보험이 막히는 곳을 받쳐 줄 비급여 주요치료비를 하나 곁들입니다. 꼭 대비하고 싶은 치료가 정해져 있다면 유리합니다.</p>
+        </article>
+      </div>
+      <p class="fine-note">구체적인 보장 금액과 보험료는 지금 가입한 보험, 나이·건강 상태에 따라 달라지므로 상담 시 기존 증권을 확인한 뒤 안내합니다.</p>
+    </section>
+
+    <section class="card reserve-card" id="reserve" aria-labelledby="reserve-title">
+      <div class="reserve-head">
+        <span class="reserve-badge">상담 신청</span>
+        <h3 class="card-title" id="reserve-title">상담예약</h3>
+        <p class="card-sub">연락처만 남겨주시면, 선택하신 시간대에 맞춰 연락드립니다.</p>
+      </div>
+
+      <form id="reserve-form" novalidate>
+        <div class="field">
+          <label for="f-name">이름</label>
+          <input type="text" id="f-name" name="name" autocomplete="name" placeholder="예: 홍길동" maxlength="40" required>
+          <p class="field-err" id="err-name" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-phone">휴대폰 번호</label>
+          <input type="tel" id="f-phone" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" maxlength="13" required>
+          <p class="field-err" id="err-phone" hidden></p>
+        </div>
+        <div class="field">
+          <span class="label" id="time-label">연락 편한 시간</span>
+          <div class="time-opts" role="radiogroup" aria-labelledby="time-label" id="time-opts">
+            <button type="button" class="time-opt" role="radio" aria-checked="false" data-value="오전"><b>오전</b><small>9시~12시</small></button>
+            <button type="button" class="time-opt" role="radio" aria-checked="false" data-value="오후"><b>오후</b><small>12시~18시</small></button>
+            <button type="button" class="time-opt" role="radio" aria-checked="false" data-value="저녁"><b>저녁</b><small>18시~21시</small></button>
+          </div>
+          <p class="field-err" id="err-time" hidden></p>
+        </div>
+
+        <div class="consent-box">
+          <label class="consent-label" for="f-consent">
+            <input type="checkbox" id="f-consent" required>
+            <span><b>[필수]</b> 개인정보 수집·이용에 동의합니다</span>
+          </label>
+          <details class="consent-detail">
+            <summary>수집 항목과 이용 목적 보기</summary>
+            <ul>
+              <li>수집 항목: 이름, 휴대폰 번호, 연락 편한 시간, 퀴즈 응답</li>
+              <li>이용 목적: 상담 예약 및 연락</li>
+              <li>보유 기간: 상담 완료 후 6개월 이내 파기</li>
+              <li>동의를 거부할 권리가 있으며, 거부 시 상담 신청이 제한됩니다.</li>
+            </ul>
+          </details>
+          <p class="field-err" id="err-consent" hidden></p>
+        </div>
+
+        <p class="form-err" id="form-err" hidden></p>
+        <button type="submit" class="btn btn-cta btn-xl" id="submit-btn">상담예약 신청하기</button>
+      </form>
+
+      <div class="success-box" id="success-box" hidden>
+        <span class="success-ico" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="46" height="46" fill="none"><circle cx="24" cy="24" r="22" fill="currentColor" opacity=".12"/><path d="M14 24.5l7 7 13-15" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <h4>상담예약이 접수되었습니다</h4>
+        <p>보내주신 내용을 확인한 뒤, 선택하신 시간대에 연락드리겠습니다.</p>
+        <dl class="success-sum" id="success-sum"></dl>
+        <button type="button" class="btn btn-ghost btn-lg" id="again-btn">점검 다시 하기</button>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p>이 콘텐츠는 일반적인 정보 제공을 목적으로 하며, 특정 상품의 가입을 권유하거나 보장을 확정하지 않습니다. 개별 보험의 보장 여부와 금액은 약관 및 인수 조건에 따라 달라집니다.</p>
+    </footer>
+  </section>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
