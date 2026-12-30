@@ -16,7 +16,7 @@ const CONFIG = {
 };
 
 /* --------------------------------------------------------------------------
-   1부 · 팩트 체크 5문제 (O/X · 즉시 해설)
+   1~5번 · 지식 점검 문제 (O/X · 즉시 해설)
      answer : 정답 ('O' | 'X')
      explain: 클릭 직후 보여 주는 해설
      point  : 결과 화면 '틀린 문항 핵심 요약' 한 줄
@@ -70,7 +70,7 @@ const PART1 = [
 ];
 
 /* --------------------------------------------------------------------------
-   2부 · 마음 상태 파악 3문제 (정답 없음)
+   6~8번 · 내 상황·생각 선택 (정답 없음)
    -------------------------------------------------------------------------- */
 const Q6 = {
   no: 6,
@@ -132,7 +132,7 @@ const COMMENTS = {
    점수 구간별 한 줄 (점수 = 정답 수 × 20)
    -------------------------------------------------------------------------- */
 const SCORE_LINES = {
-  100: "모든 팩트를 정확히 꿰고 계세요. 지금 아는 만큼 점검도 쉬워집니다.",
+  100: "모든 문제를 정확히 꿰고 계세요. 지금 아는 만큼 점검도 쉬워집니다.",
   80: "한 가지 빈틈만 채우면 충분합니다.",
   60: "절반 이상은 알고 계세요. 놓친 부분 하나가 꽤 중요합니다.",
   40: "놓친 부분이 꽤 중요합니다. 아래 핵심 요약을 먼저 봐 주세요.",
@@ -232,17 +232,14 @@ function renderSteps(current) {
 }
 
 function renderQuestion(i) {
-  const isPart2 = i >= 5;
-  el.partLabel.textContent = isPart2 ? "마음 점검" : "팩트 체크";
-  el.partLabel.classList.toggle("is-part2", isPart2);
+  el.partLabel.textContent = "나의 암에 대한 지식 점검하기";
   el.qCount.textContent = (i + 1) + " / " + TOTAL;
   el.progress.setAttribute("aria-valuenow", String(i));
   el.progressFill.style.width = (i / TOTAL) * 100 + "%";
   renderSteps(i);
 
   el.qBadge.textContent = "Q" + (i + 1);
-  el.qBadge.classList.toggle("is-part2", isPart2);
-  el.qPart.textContent = isPart2 ? "마음 점검 · 정답 없음" : "팩트 체크";
+  el.qPart.textContent = "지식 점검";
 
   el.feedback.hidden = true;
   el.nextBtn.hidden = true;
@@ -324,7 +321,7 @@ function onPart1Pick(value) {
 
   el.progressFill.style.width = ((i + 1) / TOTAL) * 100 + "%";
   el.nextBtn.hidden = false;
-  el.nextBtn.textContent = i === 4 ? "다음: 마음 점검 →" : "다음 문제 →";
+  el.nextBtn.textContent = "다음 문제 →";
 }
 
 function onPart2Pick(i, value, btn) {
@@ -380,7 +377,7 @@ function renderResult() {
   el.resultScore.textContent = String(score);
   el.scoreRing.style.setProperty("--pct", score * 3.6 + "deg");
   el.resultSub.textContent =
-    "팩트 체크 5문제 중 " + correct + "문제 정답 — " + SCORE_LINES[score];
+    "지식 점검 " + correct + "문제 정답 — " + SCORE_LINES[score];
 
   // 문항별 점(정답/오답)
   el.resultDots.innerHTML = "";
