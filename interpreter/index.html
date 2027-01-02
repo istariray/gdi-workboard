@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0F2942" />
+<meta name="description" content="GDI Medical Interpreter — 병원·은행·보험 현장에서 쓰는 한국어 ↔ 타갈로그어·영어 양방향 통역 도우미 (1차 데모)" />
+<title>GDI 메디컬 통역 — 현장 통역 도우미 (데모)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F2942'/%3E%3Crect x='13' y='6' width='6' height='20' rx='2' fill='white'/%3E%3Crect x='6' y='13' width='20' height='6' rx='2' fill='white'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="phone-frame">
+  <main class="app" id="app">
+
+    <!-- ===== 헤더: 타이틀 + 상태 배지 + 3줄 요약 ===== -->
+    <header class="app-header">
+      <div class="brand-row">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="10" y="4" width="4" height="16" rx="1.5" fill="#fff"/><rect x="4" y="10" width="16" height="4" rx="1.5" fill="#fff"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1>GDI 메디컬 통역</h1>
+          <p>Global Dream Insurance · 현장 통역 도우미</p>
+        </div>
+      </div>
+      <div class="status-row">
+        <span class="status-badge" id="statusBadge"><span class="dot" aria-hidden="true"></span>데모 모드 · API 연결 대기</span>
+        <button type="button" class="btn-summary-top" id="summaryTopBtn" aria-label="통역을 마치고 3줄 요약 카드 보기">📝 3줄 요약</button>
+      </div>
+    </header>
+
+    <!-- ===== 상황 모드 칩 ===== -->
+    <nav class="mode-chips" id="modeChips" aria-label="상황 모드 선택">
+      <button type="button" class="mode-chip active" data-mode="hospital" aria-pressed="true">🏥 병원 진료</button>
+      <button type="button" class="mode-chip" data-mode="bank" aria-pressed="false">🏦 은행·대출</button>
+      <button type="button" class="mode-chip" data-mode="insurance" aria-pressed="false">🛡️ 보험 상담</button>
+      <button type="button" class="mode-chip" data-mode="free" aria-pressed="false">💬 자유 대화</button>
+    </nav>
+
+    <!-- ===== 최근 번역 결과 카드 (맞은편에 보여주기 · 180° 반전) ===== -->
+    <section class="flip-card is-empty" id="flipCard" data-target="" aria-label="최근 번역 결과 — 맞은편에 보여주기">
+      <div class="flip-head">
+        <span class="flip-tag">🔄 최근 번역 · 맞은편에 보여주기</span>
+        <span class="flip-lang" id="flipLang">—</span>
+        <button type="button" class="flip-btn" id="flipBtn" aria-pressed="false">
+          <span class="flip-btn-icon" aria-hidden="true">↻</span><span id="flipBtnLabel">180° 반전</span>
+        </button>
+      </div>
+      <div class="flip-stage">
+        <div class="flip-inner" id="flipInner">
+          <p class="flip-main" id="flipMain">아직 번역한 내용이 없어요</p>
+          <p class="flip-sub" id="flipSub">아래 마이크를 누르거나 ⚡ 자주 쓰는 말을 눌러 보세요</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 중앙 실시간 대화창 ===== -->
+    <section class="chat" id="chat" aria-label="통역 대화창" aria-live="polite"></section>
+
+    <!-- ===== 하단 도크: 자주 쓰는 말 · 직접 입력 · 큰 마이크 버튼 2개 ===== -->
+    <footer class="dock">
+      <div class="tool-row">
+        <button type="button" class="btn-phrases" id="phrasesBtn" aria-haspopup="dialog">
+          ⚡ 자주 쓰는 말 <span class="count-pill" id="phraseCount">10</span>
+        </button>
+        <form class="input-form" id="inputForm" autocomplete="off">
+          <label class="sr-only" for="textInput">직접 입력 테스트</label>
+          <input id="textInput" type="text" placeholder="직접 입력 테스트" maxlength="120" enterkeyhint="send" />
+          <button type="submit" class="btn-send" id="sendBtn" aria-label="입력한 문장 보내기">➤</button>
+        </form>
+      </div>
+      <div class="mic-row" role="group" aria-label="말하기 버튼">
+        <button type="button" class="mic-btn mic-ko" id="micKo" data-lang="ko" aria-label="한국어 말하기">
+          <span class="mic-icon" aria-hidden="true">🎤</span>
+          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="mic-text"><strong>한국어 말하기</strong><small>→ Tagalog·EN</small></span>
+        </button>
+        <button type="button" class="mic-btn mic-tl" id="micTl" data-lang="tl" aria-label="Tagalog·English 말하기">
+          <span class="mic-icon" aria-hidden="true">🎤</span>
+          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="mic-text"><strong>Tagalog·EN 말하기</strong><small>→ 한국어</small></span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- ===== 자주 쓰는 말 시트 ===== -->
+    <div class="sheet-backdrop" id="phrasesBackdrop" hidden></div>
+    <section class="sheet" id="phrasesSheet" role="dialog" aria-modal="true" aria-labelledby="phrasesTitle" hidden>
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <div>
+          <h2 id="phrasesTitle">⚡ 자주 쓰는 말 <span id="phrasesModeLabel">병원 진료</span></h2>
+          <p>누르면 바로 대화창에 올라가고 음성으로 읽어 줘요</p>
+        </div>
+        <button type="button" class="icon-btn" id="phrasesClose" aria-label="자주 쓰는 말 닫기">✕</button>
+      </header>
+      <div class="phrase-list" id="phraseList"></div>
+    </section>
+
+    <!-- ===== 3줄 요약 카드 모달 ===== -->
+    <div class="modal-backdrop" id="summaryBackdrop" hidden></div>
+    <section class="summary-modal" id="summaryModal" role="dialog" aria-modal="true" aria-labelledby="summaryTitle" hidden>
+      <header class="summary-head">
+        <div class="summary-title-wrap">
+          <span class="summary-kicker">통역 종료 · 데모 요약</span>
+          <h2 id="summaryTitle">📝 오늘 통역 3줄 요약</h2>
+          <p class="summary-meta" id="summaryMeta"></p>
+        </div>
+        <button type="button" class="icon-btn" id="summaryClose" aria-label="요약 닫기">✕</button>
+      </header>
+      <div class="summary-body" id="summaryBody">
+        <article class="summary-block summary-ko">
+          <h3>한국어 요약 — 3줄</h3>
+          <ol id="summaryKoList"></ol>
+        </article>
+        <article class="summary-block summary-tl">
+          <h3>Tagalog na Buod — 3 linya</h3>
+          <ol id="summaryTlList"></ol>
+        </article>
+      </div>
+      <p class="summary-note">※ 데모 모드에서는 지금까지 나눈 대화 내용을 기준으로 자동 정리했어요.</p>
+      <footer class="summary-actions">
+        <button type="button" class="btn-copy-summary" id="copySummaryBtn">📋 요약 복사하기</button>
+        <button type="button" class="btn-reset" id="resetBtn">🗑 대화 초기화</button>
+      </footer>
+    </section>
+
+    <!-- ===== 토스트 ===== -->
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
