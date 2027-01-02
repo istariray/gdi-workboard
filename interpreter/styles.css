@@ -378,6 +378,7 @@ body {
   transition: transform .1s, background .15s;
 }
 .bubble-btn:active { transform: scale(.95); background: var(--slate-100); }
+.bubble-btn.is-loading { opacity: .78; cursor: progress; }
 .bubble-ko .bubble-btn[data-action="speak"] { border-color: var(--orange-border); color: var(--orange-dark); background: var(--orange-soft); }
 .bubble-tl .bubble-btn[data-action="speak"] { border-color: var(--blue-border); color: var(--blue-dark); background: var(--blue-soft); }
 

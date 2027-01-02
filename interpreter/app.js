@@ -9,7 +9,9 @@
  *  - 번역: 서버(Supabase Edge Function gdi-translate)가 Gemini API를 대신 호출.
  *          브라우저에는 API 키가 전혀 없습니다(키는 서버 환경변수에만).
  *  - 내장 사전: 서버가 응답하지 않거나 데모 모드일 때 쓰는 보조 사전(자주 쓰는 말).
- *  - 음성 읽기: 브라우저 speechSynthesis (미지원 시 토스트 안내)
+ *  - 음성 읽기: 타갈로그(tl)는 서버(Supabase Edge Function → Gemini TTS)에서 원어민 음성(WAV)을
+ *              받아 재생하고 같은 문장은 메모리 캐시로 재요청 없이 재생합니다. 서버 실패 시에만
+ *              브라우저 speechSynthesis로 폴백. 한국어(ko)는 폰 기본 음성(speechSynthesis) 사용.
  * ============================================================ */
 
 /* ============================================================
@@ -40,6 +42,7 @@ const PROVIDER_CONFIG = {
   endpoints: {
     translate: 'https://pzlusrshdhiqtosgebqs.supabase.co/functions/v1/gdi-translate',
     summarize: 'https://pzlusrshdhiqtosgebqs.supabase.co/functions/v1/gdi-translate',
+    tts: 'https://pzlusrshdhiqtosgebqs.supabase.co/functions/v1/gdi-translate',
   },
   accessCode: null, // (선택) Edge Function TEST_ACCESS_CODE 와 같은 값
   session: {
@@ -48,6 +51,9 @@ const PROVIDER_CONFIG = {
   speech: {
     useBrowserSpeechRecognition: true, // 브라우저 음성인식 사용 (미지원 시 안내만)
     ttsLang: { ko: 'ko-KR', tl: 'fil-PH', en: 'en-US' },
+    // 서버 Gemini 원어민 TTS 사용 여부: tl=true(타갈로그 원어민 음성), ko=false(폰 기본 음성 — 속도·비용 절약)
+    // ko를 true로 바꿔도 되고, 서버 실패 시에는 자동으로 폰 기본 음성으로 폴백합니다.
+    serverTtsLang: { tl: true, ko: false },
   },
 };
 
@@ -279,12 +285,179 @@ async function copyText(text, okMsg) {
 }
 
 /* ============================================================
- * 5) 음성 읽기 (speechSynthesis · 미지원 시 토스트)
+ * 5) 음성 읽기
+ *    - 타갈로그(tl): 서버 Gemini TTS(원어민 보이스 WAV) → 메모리 캐시(같은 문장은 재요청·비용 0)
+ *    - 한국어(ko): 폰 기본 speechSynthesis (자연스럽고 빠름·비용 0)
+ *    - 서버 TTS 실패/미지원 시에만 기존 speechSynthesis 로 폴백
  * ============================================================ */
 const synth = (typeof window !== 'undefined' && 'speechSynthesis' in window) ? window.speechSynthesis : null;
 let ttsWarnedAt = 0;
 
-function speak(text, lang) {
+const TTS_TIMEOUT_MS = 30000;
+const TTS_CACHE_MAX = 80;
+const ttsCache = new Map();     // key `${lang}\u0000${text}` → { url, mimeType, bytes, model, voice }
+const ttsPending = new Map();   // key → Promise (같은 문장 동시 요청 합치기)
+let currentAudio = null;
+let speakSeq = 0;
+let ttsFallbackWarnedAt = 0;
+const SPEAK_BTN_IDLE = '🔊 다시 듣기';
+
+function ttsEndpoint() {
+  const ep = PROVIDER_CONFIG.endpoints && PROVIDER_CONFIG.endpoints.tts;
+  if (ep) return ep;
+  if (PROVIDER_CONFIG.mode === 'live') {
+    return `${PROVIDER_CONFIG.supabase.url}/functions/v1/${GDI_TRANSLATE_FUNCTION}`;
+  }
+  return null;
+}
+
+function ttsEnabledFor(lang) {
+  if (lang !== 'tl' && lang !== 'ko') return false;
+  if (!isLiveConnected() || !ttsEndpoint()) return false;
+  const map = (PROVIDER_CONFIG.speech && PROVIDER_CONFIG.speech.serverTtsLang) || {};
+  if (Object.prototype.hasOwnProperty.call(map, lang)) return !!map[lang];
+  return lang === 'tl';
+}
+
+function ttsCacheKey(text, lang) {
+  return `${lang}\u0000${text}`;
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function requestTts(text, lang) {
+  const key = ttsCacheKey(text, lang);
+  if (ttsCache.has(key)) return ttsCache.get(key);
+  if (ttsPending.has(key)) return ttsPending.get(key);
+  const p = (async () => {
+    const data = await postEdge(ttsEndpoint(), { action: 'tts', text, lang }, TTS_TIMEOUT_MS);
+    const b64 = data && (data.audioBase64 || data.audio_base64);
+    if (!b64) throw new Error('음성 데이터가 비어 있어요');
+    const bytes = base64ToBytes(b64);
+    const mimeType = (data && data.mimeType) || 'audio/wav';
+    const blob = new Blob([bytes], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const item = { url, mimeType, bytes: bytes.length, model: (data && data.model) || null, voice: (data && data.voice) || null };
+    if (ttsCache.size >= TTS_CACHE_MAX) {
+      const firstKey = ttsCache.keys().next().value;
+      const old = ttsCache.get(firstKey);
+      ttsCache.delete(firstKey);
+      if (old && old.url) { try { URL.revokeObjectURL(old.url); } catch (_e) {} }
+    }
+    ttsCache.set(key, item);
+    return item;
+  })();
+  ttsPending.set(key, p);
+  try {
+    return await p;
+  } finally {
+    ttsPending.delete(key);
+  }
+}
+
+function setSpeakButtonBusy(btn, busy) {
+  if (!btn) return;
+  if (busy) {
+    btn.textContent = '⏳ 생성 중…';
+    btn.classList.add('is-loading');
+    btn.setAttribute('aria-busy', 'true');
+  } else {
+    btn.textContent = SPEAK_BTN_IDLE;
+    btn.classList.remove('is-loading');
+    btn.removeAttribute('aria-busy');
+  }
+}
+
+function stopCurrentSpeech() {
+  if (currentAudio) {
+    try { currentAudio.pause(); } catch (_e) {}
+    currentAudio = null;
+  }
+  if (synth) { try { synth.cancel(); } catch (_e) {} }
+  document.querySelectorAll('.bubble-btn.is-loading').forEach((b) => setSpeakButtonBusy(b, false));
+}
+
+function playAudioUrl(url) {
+  return new Promise((resolve, reject) => {
+    let audio;
+    try {
+      audio = new Audio(url);
+    } catch (e) { reject(e); return; }
+    audio.preload = 'auto';
+    currentAudio = audio;
+    let settled = false;
+    const done = (ok, err) => {
+      if (settled) return;
+      settled = true;
+      if (currentAudio === audio) currentAudio = null;
+      if (ok) resolve(true); else reject(err || new Error('오디오 재생 실패'));
+    };
+    audio.onended = () => done(true);
+    audio.onerror = () => done(false, new Error('오디오 재생 오류'));
+    try {
+      const pr = audio.play();
+      if (pr && typeof pr.catch === 'function') {
+        pr.catch((e) => done(false, e));
+      }
+    } catch (e) {
+      done(false, e);
+    }
+  });
+}
+
+function speak(text, lang, opts) {
+  if (!text) return;
+  const o = opts || {};
+  const want = lang === 'ko' ? 'ko' : 'tl';
+  const seq = ++speakSeq;
+  stopCurrentSpeech();
+
+  // 타갈로그(또는 설정을 켠 언어): 서버 Gemini 원어민 TTS
+  if (ttsEnabledFor(want)) {
+    const key = ttsCacheKey(text, want);
+    const cached = ttsCache.get(key);
+    if (cached) {
+      // 캐시 적중: 네트워크 요청·비용 없이 즉시 재생
+      playAudioUrl(cached.url).catch(() => {
+        if (seq === speakSeq) speakBrowser(text, want);
+      });
+      return;
+    }
+    setSpeakButtonBusy(o.button, true);
+    requestTts(text, want)
+      .then((item) => {
+        if (seq !== speakSeq) return;
+        setSpeakButtonBusy(o.button, false);
+        return playAudioUrl(item.url).catch(() => {
+          if (seq === speakSeq) speakBrowser(text, want);
+        });
+      })
+      .catch((err) => {
+        if (seq !== speakSeq) return;
+        setSpeakButtonBusy(o.button, false);
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[TTS] 서버 음성 실패 → 브라우저 음성 폴백:', (err && err.message) || err);
+        }
+        const now = Date.now();
+        if (now - ttsFallbackWarnedAt > 8000) {
+          ttsFallbackWarnedAt = now;
+          toast('원어민 음성을 불러오지 못해 기기 기본 음성으로 읽어요', 2200);
+        }
+        speakBrowser(text, want);
+      });
+    return;
+  }
+
+  speakBrowser(text, want);
+}
+
+// 기존 브라우저 음성 읽기 (한국어 기본 · 타갈로그 서버 실패 시 폴백)
+function speakBrowser(text, lang) {
   if (!text) return;
   const Utter = window.SpeechSynthesisUtterance;
   if (!synth || typeof Utter !== 'function') {
@@ -617,10 +790,13 @@ function scrollChatToBottom() {
 function pushMessage(msg, opts) {
   const o = opts || {};
   state.messages.push(msg);
-  renderBubble(msg, true);
+  const bubbleEl = renderBubble(msg, true);
   if (!o.keepScroll) scrollChatToBottom();
   if (!msg.noMatch) setLatest(msg); // 안내 전용 말풍선은 반전 카드를 바꾸지 않음
-  if (o.speak !== false) speak(msg.translation, msg.trLang);
+  if (o.speak !== false) {
+    const speakBtn = bubbleEl.querySelector('[data-action="speak"]');
+    speak(msg.translation, msg.trLang, { button: speakBtn });
+  }
 }
 
 function addEntryMessage(entry, fromLang, origin) {
@@ -1049,6 +1225,7 @@ function renderEmptyChat() {
 
 function resetConversation() {
   cancelListening();
+  stopCurrentSpeech();
   state.messages = [];
   state.seq = 0;
   els.chat.innerHTML = '';
@@ -1107,8 +1284,8 @@ function bindEvents() {
     const msg = state.messages.find((m) => m.id === id);
     if (!msg) return;
     if (btn.dataset.action === 'speak') {
-      if (msg.noMatch) speak(msg.original, msg.side);
-      else speak(msg.translation, msg.trLang);
+      if (msg.noMatch) speak(msg.original, msg.side, { button: btn });
+      else speak(msg.translation, msg.trLang, { button: btn });
     } else if (btn.dataset.action === 'copy') {
       const text = msg.noMatch ? msg.original : `${msg.original}\n→ ${msg.translation}`;
       copyText(text, '번역을 복사했어요');
@@ -1182,4 +1359,4 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else init();
 
 /* 검수(QA)용으로 상태를 살짝 열어 둡니다 (읽기 전용 목적) */
-window.__GDI_INTERP__ = { state, MODES, PROVIDER_CONFIG, lookupEntry, buildSummary, isLiveConnected, translateEndpoint, summarizeEndpoint, processUtterance };
+window.__GDI_INTERP__ = { state, MODES, PROVIDER_CONFIG, lookupEntry, buildSummary, isLiveConnected, translateEndpoint, summarizeEndpoint, ttsEndpoint, requestTts, ttsCache, speak, processUtterance };
