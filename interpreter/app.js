@@ -3,8 +3,10 @@
  * 한국어 ↔ 타갈로그어(Tagalog)·영어 양방향 현장 통역 도우미
  *
  * 동작:
- *  - 마이크: 브라우저 SpeechRecognition(interimResults=true)으로 실시간 자막 표시.
- *            강제 종료 타이머 없음 — 말을 마쳐 인식이 끝나거나 버튼을 다시 누를 때까지 듣습니다.
+ *  - 마이크: 브라우저 SpeechRecognition(interimResults=true, continuous=false)으로 실시간 자막 표시.
+ *            interim 결과가 올 때마다 침묵 타이머(1.5초)를 리셋하고, 1.5초 동안 새 음성이 없으면
+ *            인식된 문장으로 자동 종료해 번역합니다. 같은 마이크 버튼을 다시 누르면 인식된 문장이
+ *            있을 때는 버리지 않고 즉시 번역, 없을 때만 취소합니다.
  *            인식 실패/미지원 시 가짜 데모 문장을 끼워 넣지 않고 솔직하게 안내합니다.
  *  - 번역: 서버(Supabase Edge Function gdi-translate)가 Gemini API를 대신 호출.
  *          브라우저에는 API 키가 전혀 없습니다(키는 서버 환경변수에만).
@@ -941,12 +943,18 @@ function closePhrases() {
 }
 
 /* ============================================================
- * 11) 마이크 — SpeechRecognition 실시간 자막 (강제 종료 타이머 없음)
+ * 11) 마이크 — SpeechRecognition 실시간 자막 + 침묵 자동 완료
  *     · interimResults = true → 말하는 동안 인식 중인 문장을 자막 배너에 표시
- *     · 말을 마쳐 결과가 확정되거나, 사용자가 버튼을 다시 누르면 종료
+ *     · continuous = false → Android Chrome + fil-PH 에서도 발화 끝을 안정적으로 감지
+ *     · 침묵 감지 타이머(1500ms): interim 이 들어올 때마다 리셋되고, 1.5초 동안
+ *       새 음성이 없으면 그때까지 인식된 문장(L.interim)으로 자동 종료 → 번역 요청
+ *     · 듣는 중 같은 버튼을 다시 누르면: 인식된 문장이 있으면 버리지 않고 즉시 번역,
+ *       빈 상태일 때만 취소
  *     · 인식 실패/미지원 시 가짜 데모 문장을 넣지 않고 솔직하게 안내
  * ============================================================ */
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const MIC_SILENCE_MS = 1500;     // 마지막 interim 이후 이만큼 조용하면 자동 완료
+const MIC_MAX_EMPTY_ENDS = 2;    // 말 없이 onend 된 횟수가 이 값에 도달하면 종료
 const micEls = {
   ko: { btn: els.micKo, strong: els.micKo.querySelector('.mic-text strong'), small: els.micKo.querySelector('.mic-text small') },
   tl: { btn: els.micTl, strong: els.micTl.querySelector('.mic-text strong'), small: els.micTl.querySelector('.mic-text small') },
@@ -963,10 +971,18 @@ function setMicListening(lang, on) {
   m.btn.setAttribute('aria-pressed', String(on));
   if (on) {
     m.strong.textContent = '듣는 중...';
-    m.small.textContent = '다시 누르면 취소';
+    m.small.textContent = '말 끝내면 누르기';
   } else {
     m.strong.textContent = MIC_TEXT[lang].main;
     m.small.textContent = MIC_TEXT[lang].sub;
+  }
+}
+
+function clearSilenceTimer(L) {
+  if (!L) return;
+  if (L.silenceTimer) {
+    clearTimeout(L.silenceTimer);
+    L.silenceTimer = null;
   }
 }
 
@@ -974,6 +990,7 @@ function cancelListening() {
   const L = state.listening;
   if (!L || L.done) { hideLiveCaption(); return; }
   L.done = true;
+  clearSilenceTimer(L);
   state.listening = null;
   try { if (L.recog && L.recog.abort) L.recog.abort(); } catch (e) { /* noop */ }
   setMicListening(L.lang, false);
@@ -981,11 +998,22 @@ function cancelListening() {
 }
 
 function startListening(lang) {
-  // 듣는 중에 같은 버튼을 다시 누르면 취소, 다른 버튼이면 갈아타기
+  // 듣는 중에 같은 버튼을 다시 누르면:
+  //   인식된 문장(L.interim)이 있으면 버리지 않고 그 문장으로 즉시 번역,
+  //   빈 상태일 때만 취소. 다른 버튼이면 기존 듣기를 접고 새로 시작.
   if (state.listening) {
-    const same = state.listening.lang === lang;
+    const L = state.listening;
+    if (L.lang === lang) {
+      const heard = String(L.interim || '').trim();
+      if (heard && typeof L.finish === 'function') {
+        L.finish(heard);
+        return;
+      }
+      cancelListening();
+      toast('듣기를 취소했어요');
+      return;
+    }
     cancelListening();
-    if (same) { toast('듣기를 취소했어요'); return; }
   }
 
   // 브라우저 음성인식 미지원 → 가짜 문장 대신 솔직 안내
@@ -994,7 +1022,7 @@ function startListening(lang) {
     return;
   }
 
-  const L = { lang, done: false, recog: null, interim: '', restart: 0, fatal: false };
+  const L = { lang, done: false, recog: null, interim: '', restart: 0, fatal: false, silenceTimer: null, finish: null };
   state.listening = L;
   setMicListening(lang, true);
   showLiveCaption(lang, '', { placeholder: '말씀하세요…' });
@@ -1002,6 +1030,7 @@ function startListening(lang) {
   const finish = (text) => {
     if (L.done) return;
     L.done = true;
+    clearSilenceTimer(L);
     try { if (L.recog && L.recog.abort) L.recog.abort(); } catch (e) { /* noop */ }
     if (state.listening === L) state.listening = null;
     setMicListening(lang, false);
@@ -1009,6 +1038,19 @@ function startListening(lang) {
     const clean = String(text || '').trim();
     // 실제로 인식된 문장이 있을 때만 번역 요청 (가짜 데모 문장 없음)
     if (clean) processUtterance(lang, clean, 'mic');
+  };
+  L.finish = finish;
+
+  // 침묵 감지: interim 이 들어올 때마다 호출되어 타이머를 처음부터 다시 셈.
+  // 1.5초 동안 새 음성이 없으면 지금까지 인식된 문장으로 자동 종료 → 번역.
+  const armSilenceTimer = () => {
+    clearSilenceTimer(L);
+    L.silenceTimer = setTimeout(() => {
+      L.silenceTimer = null;
+      if (L.done) return;
+      const heard = String(L.interim || '').trim();
+      if (heard) finish(heard);
+    }, MIC_SILENCE_MS);
   };
 
   const startRec = () => {
@@ -1022,7 +1064,7 @@ function startListening(lang) {
     }
     rec.lang = lang === 'ko' ? 'ko-KR' : 'fil-PH';
     rec.interimResults = true; // 실시간 자막
-    rec.continuous = true;     // 말을 마칠 때까지 타이머로 끊지 않음
+    rec.continuous = false;    // Android Chrome + fil-PH 에서 발화 끝 감지가 훨씬 안정적 (자동 재시작 안 함)
     rec.maxAlternatives = 1;
 
     rec.onresult = (e) => {
@@ -1047,8 +1089,9 @@ function startListening(lang) {
       }
       if (interim.trim()) {
         L.interim = interim.trim();
-        L.restart = 0;
+        L.restart = 0; // 말이 들린 세션이므로 빈 종료 횟수 초기화
         setLiveCaptionText(L.interim);
+        armSilenceTimer(); // 말이 이어지는 동안 계속 연장
       }
     };
 
@@ -1090,8 +1133,8 @@ function startListening(lang) {
       if (L.fatal) { finish(''); return; }
       // 인식된 문장이 있으면 그대로 마무리 (실제 인식된 문장만 사용)
       if (L.interim) { finish(L.interim); return; }
-      // 아직 말이 없으면 사용자가 누른 상태를 유지하며 자동 재시작 (시간 제한 없음)
-      if (L.restart >= 8) {
+      // 아직 말이 없으면 자동 재시작하되, 말 없이 MIC_MAX_EMPTY_ENDS 회(2회) 끝나면 깔끔하게 종료
+      if (L.restart + 1 >= MIC_MAX_EMPTY_ENDS) {
         finish('');
         toast('소리가 들리지 않아 듣기를 멈췄어요 — 다시 눌러 말씀해 주세요', 2600);
         return;
