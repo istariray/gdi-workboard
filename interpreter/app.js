@@ -1,44 +1,52 @@
 /* ============================================================
- * GDI Medical Interpreter — app.js (1차 로컬 데모 · API 연결 전)
+ * GDI Medical Interpreter — app.js (v2 · 마이크 끊김 수정 + Gemini 라이브 연결)
  * 한국어 ↔ 타갈로그어(Tagalog)·영어 양방향 현장 통역 도우미
  *
- * 지금은 '데모 모드'로 동작합니다:
- *  - 번역·요약: 브라우저 안에 준비된 상황별 문장 사전(DEMO)으로 동작
- *  - 음성인식: 브라우저 SpeechRecognition 지원 시 실제 음성,
- *              미지원/실패/2.5초 테스트 모드에서는 상황별 시연 문장 추가
+ * 동작:
+ *  - 마이크: 브라우저 SpeechRecognition(interimResults=true)으로 실시간 자막 표시.
+ *            강제 종료 타이머 없음 — 말을 마쳐 인식이 끝나거나 버튼을 다시 누를 때까지 듣습니다.
+ *            인식 실패/미지원 시 가짜 데모 문장을 끼워 넣지 않고 솔직하게 안내합니다.
+ *  - 번역: 서버(Supabase Edge Function gdi-translate)가 Gemini API를 대신 호출.
+ *          브라우저에는 API 키가 전혀 없습니다(키는 서버 환경변수에만).
+ *  - 내장 사전: 서버가 응답하지 않거나 데모 모드일 때 쓰는 보조 사전(자주 쓰는 말).
  *  - 음성 읽기: 브라우저 speechSynthesis (미지원 시 토스트 안내)
- *  - 비용 0원 · 외부 요청 없음 · 키 없음 · 로컬 파일만으로 실행
  * ============================================================ */
 
 /* ============================================================
- * 1) PROVIDER_CONFIG — 실서비스 API 연동 준비용 스켈레톤 (키 없음!)
+ * 1) PROVIDER_CONFIG — 서버 프록시(Supabase Edge Function) 연결 설정
  * ------------------------------------------------------------
- * 실서비스 전환 순서 (README.md '실서비스 연동 포인트' 참고):
- *   1. 백엔드에 토큰 엔드포인트(예: /api/interp/token)를 만든다.
- *      → 접속 코드 확인 + 사용 시간 제한 + 1회용 임시 토큰 발급
- *   2. 백엔드가 그 토큰으로 Gemini Live API(또는 하이브리드 번역/요약)를 호출.
- *   3. 이 파일의 PROVIDER_CONFIG.mode 를 'live' 로 바꾸고 아래
- *      InterpreterProvider.translate() / summarize() 안의 연결 지점만 채운다.
- *
  * ⚠️ API 키는 절대 이 파일이나 브라우저(HTML/JS)에 넣지 말 것!
- *    키는 서버(환경변수)에만 보관하고, 브라우저에는 1회용 임시 토큰만 내려준다.
+ *    Gemini 키는 Supabase Edge Function 의 환경변수(GEMINI_API_KEY)에만 둡니다.
+ *    브라우저는 아래 functions URL 로만 요청합니다.
+ *
+ * - mode: 'live'  → 서버 번역 사용 (실패하면 내장 사전 → 그래도 없으면 솔직 안내)
+ *         'demo'  → 서버 호출 없이 내장 사전만 사용
+ * - endpoints.translate / summarize: 비워 두면 mode:'live' 일 때
+ *   `${supabase.url}/functions/v1/gdi-translate` 를 사용합니다.
+ * - accessCode: Edge Function 에 TEST_ACCESS_CODE 를 설정한 경우 같은 값을 넣으세요.
+ * - supabase.anonKey: Edge Function 의 JWT 검증을 끄지(--no-verify-jwt 미사용) 않은 경우에만
+ *   Supabase 공개 anon 키를 넣으세요(비밀 키 아님).
  * ============================================================ */
+const SUPABASE_PROJECT_URL = 'https://pzlusrshdhiqtosgebqs.supabase.co';
+const GDI_TRANSLATE_FUNCTION = 'gdi-translate';
+
 const PROVIDER_CONFIG = {
-  mode: 'demo', // 'demo' → 'live' 로 바꾸면 실서비스
-  provider: 'gemini-live', // 'gemini-live' (동시통역) | 'hybrid' (버튼식 번역+요약)
-  endpoints: {
-    token: null,        // 예: '/api/interp/token'      — 1회용 임시 토큰 발급(서버)
-    geminiLiveWs: null, // 예: 'wss://<host>/api/interp/live' — 서버 프록시 WebSocket
-    translate: null,    // 예: '/api/interp/translate'  — 하이브리드: 텍스트 번역
-    summarize: null,    // 예: '/api/interp/summary'    — 하이브리드: 3줄 요약
+  mode: 'live', // 'live' = 서버 번역 연결됨 | 'demo' = 내장 사전만
+  provider: 'gemini-edge',
+  supabase: {
+    url: SUPABASE_PROJECT_URL,
+    anonKey: null, // (선택) JWT 검증을 켠 경우에만 공개 anon 키
   },
+  endpoints: {
+    translate: 'https://pzlusrshdhiqtosgebqs.supabase.co/functions/v1/gdi-translate',
+    summarize: 'https://pzlusrshdhiqtosgebqs.supabase.co/functions/v1/gdi-translate',
+  },
+  accessCode: null, // (선택) Edge Function TEST_ACCESS_CODE 와 같은 값
   session: {
-    maxMinutes: 20,             // 사용 시간 제한(요금 폭탄 방지) — 실서비스에서 타이머 표시
-    accessCodeRequired: false,  // 접속 코드 제한(현장 직원·결제 고객만)
+    maxMinutes: 20, // 사용 시간 제한(요금 폭탄 방지) — 화면 타이머는 다음 단계
   },
   speech: {
-    useBrowserSpeechRecognition: true, // 브라우저 음성인식 시도(실패 시 자동으로 데모 문장)
-    demoListenMs: 2500,                // '듣는 중...' 테스트 모드: 이 시간 뒤 시연 문장 추가
+    useBrowserSpeechRecognition: true, // 브라우저 음성인식 사용 (미지원 시 안내만)
     ttsLang: { ko: 'ko-KR', tl: 'fil-PH', en: 'en-US' },
   },
 };
@@ -78,22 +86,6 @@ const MODES = {
       { from: 'tl', ko: '머리가 아프고 어지러워요.', tl: 'Masakit po ang ulo ko at nahihilo ako.', en: 'I have a headache and I feel dizzy.', sum: { cat: 'symptom', ko: '머리가 아프고 어지러워요.', tl: 'Masakit ang ulo at nahihilo.' } },
       { from: 'tl', ko: '진료비가 얼마이고 언제 다시 와야 하나요?', tl: 'Magkano po ang bayad at kailan po ako babalik?', en: 'How much is the fee, and when should I come back?', sum: { cat: 'check', ko: '진료비와 재방문 일정을 물어봤어요.', tl: 'Tinanong ang bayad at kung kailan babalik.' } },
     ],
-    demos: {
-      ko: [
-        { ko: '오늘 아침부터 열이 있으신가요?', tl: 'May lagnat po ba kayo simula kaninang umaga?', en: 'Have you had a fever since this morning?', sum: { cat: 'check', ko: '오늘 아침부터 열이 있었는지 확인했어요.', tl: 'Tinanong kung may lagnat simula kaninang umaga.' } },
-        { ko: '혈압을 한 번 재 볼게요. 팔을 편하게 올려 주세요.', tl: 'Kukunin ko po ang blood pressure ninyo. Itaas po ninyo nang bahagya ang braso.', en: 'Let me check your blood pressure. Please raise your arm.', sum: { cat: 'next', ko: '혈압을 측정했어요.', tl: 'Sinukat ang blood pressure.' } },
-        { ko: '많이 아프면 참지 마시고 바로 말씀해 주세요.', tl: 'Kung masyadong masakit, huwag po kayong magtiis at sabihin agad sa akin.', en: 'If it hurts a lot, please tell me right away.', sum: null },
-        { ko: '오늘은 물만 드시고 금식해 주세요.', tl: 'Ngayong araw, tubig lang po muna ang inumin ninyo.', en: 'Today, please only drink water and fast.', sum: { cat: 'next', ko: '오늘은 금식하도록 안내했어요.', tl: 'Ngayong araw, tubig lang at pag-aayuno.' } },
-        { ko: '진료가 끝난 뒤 수납 창구로 가 주세요.', tl: 'Pagkatapos po ng check-up, pumunta po kayo sa cashier.', en: 'After the check-up, please go to the cashier.', sum: { cat: 'next', ko: '진료 후 수납 창구로 안내했어요.', tl: 'Pagkatapos ng check-up, pumunta sa cashier.' } },
-      ],
-      tl: [
-        { ko: '열이 나고 기침이 나요.', tl: 'Nilalagnat po ako at inuubo.', en: 'I have a fever and a cough.', sum: { cat: 'symptom', ko: '열이 나고 기침이 나요.', tl: 'May lagnat at ubo.' } },
-        { ko: '배가 아프고 설사를 해요.', tl: 'Masakit po ang tiyan ko at nagtatae ako.', en: 'I have a stomachache and diarrhea.', sum: { cat: 'symptom', ko: '배가 아프고 설사를 해요.', tl: 'Masakit ang tiyan at may diarrhea.' } },
-        { ko: '진료를 받고 싶어요.', tl: 'Gusto ko po sanang magpakonsulta.', en: 'I would like to see a doctor.', sum: null },
-        { ko: '어제 먹은 약이 효과가 없었어요.', tl: 'Walang naging epekto po ang gamot na ininom ko kahapon.', en: 'The medicine I took yesterday did not work.', sum: { cat: 'check', ko: '어제 먹은 약이 효과가 없었다고 해요.', tl: 'Walang epekto ang gamot kahapon.' } },
-        { ko: '보험이 이 진료를 보장하나요?', tl: 'Sakop po ba ng insurance ko ang consultation na ito?', en: 'Does my insurance cover this consultation?', sum: { cat: 'check', ko: '보험 적용 여부를 물어봤어요.', tl: 'Tinanong kung sakop ng insurance ang konsultasyon.' } },
-      ],
-    },
   },
 
   bank: {
@@ -116,18 +108,6 @@ const MODES = {
       { from: 'tl', ko: '이자가 얼마고 월 상환액은 얼마예요?', tl: 'Magkano po ang interest at magkano ang monthly?', en: 'How much is the interest and the monthly payment?', sum: { cat: 'check', ko: '이자와 월 상환액을 물어봤어요.', tl: 'Tinanong ang interest at monthly payment.' } },
       { from: 'ko', ko: '월급 통장 내역이 필요합니다.', tl: 'Kailangan po namin ang transaction history ng payroll account ninyo.', en: 'We need your payroll account transaction history.', sum: { cat: 'next', ko: '월급 통장 내역을 제출받아요.', tl: 'Kailangang isumite ang payroll transaction history.' } },
     ],
-    demos: {
-      ko: [
-        { ko: '대출에 필요한 서류를 하나씩 알려 드릴게요.', tl: 'Isa-isa ko po ninyong sasabihin ang mga dokumentong kailangan sa loan.', en: 'I will tell you one by one the documents needed for the loan.', sum: { cat: 'next', ko: '대출 필요 서류를 안내했어요.', tl: 'Ipinaliwanag ang mga kailangang dokumento.' } },
-        { ko: '월급은 어느 은행으로 받으세요?', tl: 'Saang bangko po ninyo natatanggap ang sweldo ninyo?', en: 'Which bank do you receive your salary in?', sum: { cat: 'check', ko: '월급 수령 은행을 확인했어요.', tl: 'Tinanong kung saang bangko natatanggap ang sweldo.' } },
-        { ko: '비자 잔여 기간이 3개월 이상이어야 합니다.', tl: 'Kailangan po na 3 buwan pa o higit ang bisa ng visa ninyo.', en: 'Your visa must have at least 3 months remaining.', sum: { cat: 'check', ko: '비자 잔여 기간 3개월 이상 조건을 안내했어요.', tl: 'Ipinaliwanag ang kondisyong 3 buwan pang bisa ng visa.' } },
-      ],
-      tl: [
-        { ko: '저는 공장에서 일하고 있어요.', tl: 'Nagtatrabaho po ako sa factory.', en: 'I work at a factory.', sum: { cat: 'check', ko: '공장에서 일한다고 해요.', tl: 'Nagtatrabaho sa factory.' } },
-        { ko: '월급은 매달 25일에 받아요.', tl: 'Tuwing ika-25 ng buwan po ang sweldo ko.', en: 'I get my salary on the 25th of every month.', sum: { cat: 'check', ko: '월급날은 매달 25일이에요.', tl: 'Ika-25 ng buwan ang sweldo.' } },
-        { ko: '서류는 어디에 내면 돼요?', tl: 'Saan po ako magsusumite ng mga dokumento?', en: 'Where should I submit the documents?', sum: null },
-      ],
-    },
   },
 
   insurance: {
@@ -150,17 +130,6 @@ const MODES = {
       { from: 'ko', ko: '보험금 청구에는 영수증과 진단서가 필요합니다.', tl: 'Kailangan po ng resibo at medical certificate para sa insurance claim.', en: 'You need receipts and a medical certificate to file a claim.', sum: { cat: 'check', ko: '보험금 청구 서류를 안내했어요.', tl: 'Ipinaliwanag ang mga kailangan sa claim.' } },
       { from: 'tl', ko: '보험금 청구는 어떻게 해요?', tl: 'Paano po ba mag-claim ng insurance?', en: 'How do I file an insurance claim?', sum: { cat: 'next', ko: '보험금 청구 방법을 물어봤어요.', tl: 'Tinanong kung paano mag-claim.' } },
     ],
-    demos: {
-      ko: [
-        { ko: '어떤 보상이 필요한지 여쭤볼게요.', tl: 'Itatanong ko po kung anong coverage ang kailangan ninyo.', en: 'Let me ask what coverage you need.', sum: null },
-        { ko: '매달 내는 보험료를 확인해 주세요.', tl: 'Paki-check po ninyo ang buwanang premium ninyo.', en: 'Please check your monthly premium.', sum: { cat: 'check', ko: '월 보험료를 확인했어요.', tl: 'Tiningnan ang buwanang premium.' } },
-        { ko: '소득이 생기면 보험료가 달라질 수 있어요.', tl: 'Kapag tumaas po ang kita ninyo, maaaring magbago ang premium.', en: 'If your income increases, the premium may change.', sum: { cat: 'next', ko: '소득 변동 시 보험료가 달라질 수 있음을 안내했어요.', tl: 'Ipinaliwanag na maaaring magbago ang premium kapag tumaas ang kita.' } },
-      ],
-      tl: [
-        { ko: '건강보험이 필요해요.', tl: 'Kailangan ko po ng health insurance.', en: 'I need health insurance.', sum: { cat: 'symptom', ko: '건강보험이 필요하다고 해요.', tl: 'Kailangan ng health insurance.' } },
-        { ko: '보상은 얼마나 받을 수 있어요?', tl: 'Magkano po ang mababayaran sa akin?', en: 'How much will I receive?', sum: { cat: 'check', ko: '보상 금액을 물어봤어요.', tl: 'Tinanong ang halaga ng mababayaran.' } },
-      ],
-    },
   },
 
   free: {
@@ -183,18 +152,6 @@ const MODES = {
       { from: 'ko', ko: '제가 다시 쉽게 말씀드릴게요.', tl: 'Uulitin ko po nang mas madali.', en: 'I will say it again more simply.', sum: null },
       { from: 'tl', ko: '도와주셔서 감사합니다.', tl: 'Salamat po sa tulong ninyo.', en: 'Thank you for your help.', sum: null },
     ],
-    demos: {
-      ko: [
-        { ko: '안녕하세요, 무엇을 도와드릴까요?', tl: 'Kumusta po, ano po ang maitutulong ko sa inyo?', en: 'Hello, how can I help you?', sum: null },
-        { ko: '이해하셨어요? 다시 설명해 드릴게요.', tl: 'Naiintindihan po ninyo? Ipaliwanag ko po ulit.', en: 'Do you understand? I will explain again.', sum: null },
-        { ko: '천천히 말씀하셔도 괜찮아요.', tl: 'Okay lang po kahit dahan-dahan ang pagsasalita ninyo.', en: 'It is okay to speak slowly.', sum: null },
-      ],
-      tl: [
-        { ko: '조금 천천히 말씀해 주실 수 있어요?', tl: 'Pwede po ba ninyong dahan-dahanin ang pagsasalita?', en: 'Could you please speak more slowly?', sum: null },
-        { ko: '무슨 뜻인지 잘 모르겠어요.', tl: 'Hindi po masyadong naiintindihan.', en: 'I do not really understand.', sum: null },
-        { ko: '이것 좀 도와주실 수 있어요?', tl: 'Pwede po ba ninyo akong tulungan dito?', en: 'Could you help me with this?', sum: null },
-      ],
-    },
   },
 };
 
@@ -241,6 +198,9 @@ const els = {
   flipMain: $('#flipMain'),
   flipSub: $('#flipSub'),
   chat: $('#chat'),
+  liveCaption: $('#liveCaption'),
+  liveCaptionTag: $('#liveCaptionTag'),
+  liveCaptionText: $('#liveCaptionText'),
   phrasesBtn: $('#phrasesBtn'),
   phraseCount: $('#phraseCount'),
   inputForm: $('#inputForm'),
@@ -270,8 +230,7 @@ const state = {
   seq: 0,
   latest: null,
   flipped: false,
-  listening: null, // { lang, done, recog, timer }
-  demoIdx: {},
+  listening: null, // { lang, done, recog, interim, restart, fatal }
   summaryLines: [],
 };
 
@@ -401,8 +360,6 @@ function getDictionary() {
   for (const e of SAMPLE_CONVERSATION) list.push(e);
   for (const m of Object.values(MODES)) {
     for (const p of m.phrases) list.push(p);
-    for (const d of m.demos.ko) list.push(d);
-    for (const d of m.demos.tl) list.push(d);
   }
   DICTIONARY = list;
   return list;
@@ -442,39 +399,179 @@ function lookupEntry(text, fromLang) {
 }
 
 /* ============================================================
- * 7) 실서비스 연동 지점 (지금은 데모 구현으로 위임)
- *    나중에 여기만 바꾸면 됩니다: translate / summarize / connectSession
+ * 7) 서버 번역 연결 (Supabase Edge Function gdi-translate → Gemini)
+ *    - 번역/요약 요청은 서버 함수로만 보냅니다. 브라우저에 API 키 없음.
+ *    - mode:'demo' 이거나 서버 호출 실패 시 내장 사전 → 없으면 솔직 안내
  * ============================================================ */
-const InterpreterProvider = {
-  async connectSession() {
-    if (PROVIDER_CONFIG.mode === 'demo') return { mode: 'demo' };
-    // 1) POST PROVIDER_CONFIG.endpoints.token  → { token, wsUrl? }
-    // 2) new WebSocket(geminiLiveWs + '?token=' + token) 또는 하이브리드 REST 호출
-    throw new Error('실서비스 모드 미연결: PROVIDER_CONFIG.endpoints 를 설정하세요');
-  },
-  async translate({ text, from, to }) {
-    if (PROVIDER_CONFIG.mode === 'demo') {
-      const entry = lookupEntry(text, from);
-      if (!entry) return null;
-      return { original: entry[from], translation: entry[to], en: entry.en || null, sum: entry.sum || null };
+const MAX_TEXT_LEN = 500;
+const LIVE_TIMEOUT_MS = 20000;
+
+function translateEndpoint() {
+  const ep = PROVIDER_CONFIG.endpoints && PROVIDER_CONFIG.endpoints.translate;
+  if (ep) return ep;
+  if (PROVIDER_CONFIG.mode === 'live') {
+    return `${PROVIDER_CONFIG.supabase.url}/functions/v1/${GDI_TRANSLATE_FUNCTION}`;
+  }
+  return null;
+}
+function summarizeEndpoint() {
+  const ep = PROVIDER_CONFIG.endpoints && PROVIDER_CONFIG.endpoints.summarize;
+  if (ep) return ep;
+  if (PROVIDER_CONFIG.mode === 'live') {
+    return `${PROVIDER_CONFIG.supabase.url}/functions/v1/${GDI_TRANSLATE_FUNCTION}`;
+  }
+  return null;
+}
+function isLiveConnected() {
+  return PROVIDER_CONFIG.mode === 'live' && !!translateEndpoint();
+}
+
+function edgeHeaders() {
+  const h = { 'Content-Type': 'application/json' };
+  if (PROVIDER_CONFIG.accessCode) h['x-access-code'] = String(PROVIDER_CONFIG.accessCode);
+  const anon = PROVIDER_CONFIG.supabase && PROVIDER_CONFIG.supabase.anonKey;
+  if (anon) { h['apikey'] = anon; h['Authorization'] = 'Bearer ' + anon; }
+  return h;
+}
+
+async function postEdge(url, payload, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || LIVE_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(url, { method: 'POST', headers: edgeHeaders(), body: JSON.stringify(payload), signal: ctrl.signal });
+  } catch (e) {
+    clearTimeout(timer);
+    if (e && e.name === 'AbortError') throw new Error('응답 시간 초과');
+    throw new Error('서버에 연결하지 못했어요');
+  }
+  clearTimeout(timer);
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok || !data || data.ok === false) {
+    const msg = (data && data.error) || `서버 오류 (HTTP ${res.status})`;
+    const err = new Error(msg);
+    err.code = data && data.code;
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+async function requestTranslate(text, from, to) {
+  return postEdge(translateEndpoint(), { action: 'translate', text, from, to }, LIVE_TIMEOUT_MS);
+}
+
+async function requestSummarize(modeId, messages) {
+  const mode = MODES[modeId];
+  return postEdge(summarizeEndpoint(), {
+    action: 'summarize',
+    mode: modeId,
+    labels: {
+      ko: [mode.summaryLabels.ko.symptom, mode.summaryLabels.ko.check, mode.summaryLabels.ko.next],
+      tl: [mode.summaryLabels.tl.symptom, mode.summaryLabels.tl.check, mode.summaryLabels.tl.next],
+    },
+    messages: messages.filter((m) => !m.noMatch).map((m) => ({ side: m.side, original: m.original, translation: m.translation })),
+  }, 25000);
+}
+
+/* ---------- 실시간 자막 배너 (듣는 중 인식 중인 문장 / 서버 번역 중) ---------- */
+function showLiveCaption(lang, text, opts) {
+  const o = opts || {};
+  if (!els.liveCaption) return;
+  els.liveCaption.hidden = false;
+  els.liveCaption.classList.toggle('lang-ko', lang === 'ko');
+  els.liveCaption.classList.toggle('lang-tl', lang !== 'ko');
+  els.liveCaption.classList.toggle('is-busy', !!o.busy);
+  els.liveCaption.dataset.state = o.busy ? 'busy' : 'listening';
+  const label = lang === 'ko' ? '한국어' : 'Tagalog·EN';
+  els.liveCaptionTag.innerHTML = `<span class="live-dot" aria-hidden="true"></span>${o.busy ? '⏳ 번역 중…' : `🎙 듣는 중 · ${label}`}`;
+  setLiveCaptionText(text, o.placeholder);
+}
+function setLiveCaptionText(text, placeholder) {
+  if (!els.liveCaptionText) return;
+  const t = String(text || '').trim();
+  els.liveCaptionText.textContent = t || (placeholder || '말씀하세요…');
+  els.liveCaptionText.classList.toggle('is-placeholder', !t);
+}
+function hideLiveCaption() {
+  if (!els.liveCaption) return;
+  els.liveCaption.hidden = true;
+  els.liveCaption.dataset.state = '';
+  els.liveCaption.classList.remove('lang-ko', 'lang-tl', 'is-busy');
+}
+
+function applyProviderBadge() {
+  if (!els.statusBadge) return;
+  const live = isLiveConnected();
+  els.statusBadge.classList.toggle('is-live', live);
+  els.statusBadge.innerHTML = `<span class="dot" aria-hidden="true"></span>${live ? '실시간 번역 · Gemini 연결됨' : '데모 모드 · API 연결 대기'}`;
+}
+
+/* 인식·입력된 문장 하나를 번역해 말풍선으로 추가 (서버 → 내장 사전 → 솔직 안내) */
+async function processUtterance(fromLang, rawText, origin) {
+  const text = String(rawText || '').trim();
+  if (!text) return;
+  const mode = MODES[state.mode];
+  const toLang = fromLang === 'ko' ? 'tl' : 'ko';
+  const url = translateEndpoint();
+
+  if (url) {
+    if (text.length > MAX_TEXT_LEN) {
+      addUnmatchedMessage(fromLang, text, origin, 'too_long');
+      return;
     }
-    // 실서비스: POST PROVIDER_CONFIG.endpoints.translate (서버가 AI 호출)
-    const res = await fetch(PROVIDER_CONFIG.endpoints.translate, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, from, to }),
-    });
-    return res.json();
+    showLiveCaption(fromLang, text, { busy: true });
+    try {
+      const data = await requestTranslate(text, fromLang, toLang);
+      hideLiveCaption();
+      const translation = data[toLang] || data.tl || data.ko || '';
+      const msg = {
+        id: ++state.seq,
+        side: fromLang,
+        role: mode.roles[fromLang],
+        original: text,
+        translation: translation || '(빈 응답)',
+        en: data.en || null,
+        trLang: toLang,
+        time: new Date(),
+        sum: null,
+        origin: origin || 'input',
+        noMatch: false,
+        live: true,
+      };
+      pushMessage(msg);
+      return;
+    } catch (err) {
+      hideLiveCaption();
+      // 서버 실패 시: 내장 사전에 있으면 사전 번역, 없으면 솔직하게 오류 안내
+      const entry = lookupEntry(text, fromLang);
+      if (entry) {
+        addEntryMessage(entry, fromLang, origin);
+        toast('번역 서버 응답이 없어 내장 사전으로 표시했어요', 2600);
+      } else {
+        addUnmatchedMessage(fromLang, text, origin, 'live_error', err && err.message);
+      }
+      return;
+    }
+  }
+
+  // 데모 모드(서버 미연결): 내장 사전 매칭 → 없으면 솔직 안내
+  const entry = lookupEntry(text, fromLang);
+  if (entry) addEntryMessage(entry, fromLang, origin);
+  else addUnmatchedMessage(fromLang, text, origin, 'demo');
+}
+
+// 예전 이름 호환(다른 코드·검수에서 참조)
+const InterpreterProvider = {
+  isLive: isLiveConnected,
+  translate: async ({ text, from, to }) => {
+    if (!translateEndpoint()) return null;
+    return requestTranslate(text, from, to);
   },
-  async summarize(messages) {
-    if (PROVIDER_CONFIG.mode === 'demo') return null; // 데모는 buildSummary() 로컬 규칙 사용
-    // 실서비스: POST PROVIDER_CONFIG.endpoints.summarize (서버가 AI 요약)
-    const res = await fetch(PROVIDER_CONFIG.endpoints.summarize, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: messages.map((m) => ({ side: m.side, original: m.original, translation: m.translation })) }),
-    });
-    return res.json();
+  summarize: async (messages) => {
+    if (!summarizeEndpoint()) return null;
+    return requestSummarize(state.mode, messages);
   },
 };
 
@@ -498,7 +595,7 @@ function renderBubble(msg, animate) {
     <p class="bubble-original" lang="${msg.side}">${esc(msg.original)}</p>
     ${enUnderOriginal ? `<p class="bubble-en" lang="en">EN · ${esc(msg.en)}</p>` : ''}
     <div class="bubble-trans">
-      <span class="trans-label">${msg.noMatch ? '안내' : esc(trName) + ' 번역'}</span>
+      <span class="trans-label">${esc(msg.noticeLabel || (msg.noMatch ? '안내' : trName + ' 번역'))}</span>
       <p class="bubble-translation${msg.noMatch ? ' is-notice' : ''}" lang="${msg.noMatch ? 'ko' : msg.trLang}">${esc(msg.translation)}</p>
       ${enUnderTrans ? `<p class="bubble-en" lang="en">EN · ${esc(msg.en)}</p>` : ''}
     </div>
@@ -545,24 +642,34 @@ function addEntryMessage(entry, fromLang, origin) {
   pushMessage(msg);
 }
 
-function addNoMatchMessage(fromLang, text) {
+function addUnmatchedMessage(fromLang, text, origin, reason, detail) {
   const mode = MODES[state.mode];
   const toLang = fromLang === 'ko' ? 'tl' : 'ko';
+  const label = origin === 'mic' ? '인식된 문장' : '입력한 문장';
+  let notice;
+  if (reason === 'too_long') {
+    notice = `${label}: ${String(text).slice(0, 60)}… (${String(text).length}자)\n한 번에 ${MAX_TEXT_LEN}자까지만 번역할 수 있어요. 나눠서 말씀해 주세요.`;
+  } else if (reason === 'live_error') {
+    notice = `${label}: ${text}\n번역 서버 호출에 실패했어요${detail ? ` (${detail})` : ''}. 잠시 뒤 다시 시도해 주세요.`;
+  } else {
+    notice = `${label}: ${text}\n아직 번역 서버(Gemini API) 연결 전이라 자유 번역은 대기 중이에요.`;
+  }
   const msg = {
     id: ++state.seq,
     side: fromLang,
     role: mode.roles[fromLang],
     original: text,
-    translation: '이 문장은 아직 데모 번역 사전에 없어요. API 연결 후 자동으로 번역됩니다.',
+    translation: notice,
     en: null,
     trLang: toLang,
     time: new Date(),
     sum: null,
-    origin: 'input',
+    origin: origin || 'input',
     noMatch: true,
+    noticeLabel: origin === 'mic' ? '인식 결과' : '입력 결과',
   };
   pushMessage(msg, { speak: false });
-  toast('데모 사전에 없는 문장이에요 — 아래 예시를 눌러 보세요', 2600);
+  if (reason === 'demo') toast('아직 번역 서버 연결 전이에요 — 인식된 문장만 보여 드렸어요', 2600);
 }
 
 /* ============================================================
@@ -658,7 +765,10 @@ function closePhrases() {
 }
 
 /* ============================================================
- * 11) 마이크 (SpeechRecognition → 실패/미지원/2.5초 테스트 모드 → 시연 문장)
+ * 11) 마이크 — SpeechRecognition 실시간 자막 (강제 종료 타이머 없음)
+ *     · interimResults = true → 말하는 동안 인식 중인 문장을 자막 배너에 표시
+ *     · 말을 마쳐 결과가 확정되거나, 사용자가 버튼을 다시 누르면 종료
+ *     · 인식 실패/미지원 시 가짜 데모 문장을 넣지 않고 솔직하게 안내
  * ============================================================ */
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 const micEls = {
@@ -686,30 +796,12 @@ function setMicListening(lang, on) {
 
 function cancelListening() {
   const L = state.listening;
-  if (!L || L.done) return;
+  if (!L || L.done) { hideLiveCaption(); return; }
   L.done = true;
-  clearTimeout(L.timer);
-  try { if (L.recog && L.recog.abort) L.recog.abort(); } catch (e) { /* noop */ }
   state.listening = null;
+  try { if (L.recog && L.recog.abort) L.recog.abort(); } catch (e) { /* noop */ }
   setMicListening(L.lang, false);
-}
-
-function nextDemoEntry(modeId, lang) {
-  const list = MODES[modeId].demos[lang];
-  const key = `${modeId}:${lang}`;
-  const idx = state.demoIdx[key] || 0;
-  state.demoIdx[key] = (idx + 1) % list.length;
-  return list[idx];
-}
-
-function handleSpeechResult(lang, text, presetEntry) {
-  if (presetEntry) {
-    addEntryMessage(presetEntry, lang, 'mic');
-    return;
-  }
-  const entry = lookupEntry(text, lang);
-  if (entry) addEntryMessage(entry, lang, 'mic');
-  else addNoMatchMessage(lang, text);
+  hideLiveCaption();
 }
 
 function startListening(lang) {
@@ -720,49 +812,134 @@ function startListening(lang) {
     if (same) { toast('듣기를 취소했어요'); return; }
   }
 
-  const L = { lang, done: false, recog: null, timer: null };
+  // 브라우저 음성인식 미지원 → 가짜 문장 대신 솔직 안내
+  if (!SpeechRec || !PROVIDER_CONFIG.speech.useBrowserSpeechRecognition) {
+    toast('이 브라우저는 음성인식을 지원하지 않아요 — Chrome에서 열거나 직접 입력·⚡ 자주 쓰는 말을 이용해 주세요', 3600);
+    return;
+  }
+
+  const L = { lang, done: false, recog: null, interim: '', restart: 0, fatal: false };
   state.listening = L;
   setMicListening(lang, true);
+  showLiveCaption(lang, '', { placeholder: '말씀하세요…' });
 
-  const finish = (text, presetEntry) => {
+  const finish = (text) => {
     if (L.done) return;
     L.done = true;
-    clearTimeout(L.timer);
     try { if (L.recog && L.recog.abort) L.recog.abort(); } catch (e) { /* noop */ }
     if (state.listening === L) state.listening = null;
     setMicListening(lang, false);
-    handleSpeechResult(lang, text, presetEntry);
+    hideLiveCaption();
+    const clean = String(text || '').trim();
+    // 실제로 인식된 문장이 있을 때만 번역 요청 (가짜 데모 문장 없음)
+    if (clean) processUtterance(lang, clean, 'mic');
   };
 
-  const finishWithDemo = () => {
-    if (L.done) return;
-    const entry = nextDemoEntry(state.mode, lang);
-    finish(entry[lang], entry);
-  };
-
-  // 브라우저 음성인식 시도 (지원되는 환경에서만)
-  if (SpeechRec && PROVIDER_CONFIG.speech.useBrowserSpeechRecognition) {
+  const startRec = () => {
+    let rec;
     try {
-      const rec = new SpeechRec();
-      rec.lang = lang === 'ko' ? 'ko-KR' : 'fil-PH';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      rec.continuous = false;
-      rec.onresult = (e) => {
-        try {
-          const t = e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript;
-          if (t && t.trim()) finish(t.trim());
-        } catch (err) { /* 타이머가 시연 문장으로 처리 */ }
-      };
-      rec.onerror = () => { /* 권한 거부·네트워크 오류 → 아래 타이머가 시연 문장 추가 */ };
-      rec.onend = () => { /* 결과 없이 끝나면 아래 타이머가 시연 문장 추가 */ };
+      rec = new SpeechRec();
+    } catch (e) {
+      finish('');
+      toast('음성인식을 시작하지 못했어요 — 다시 눌러 주세요', 2800);
+      return;
+    }
+    rec.lang = lang === 'ko' ? 'ko-KR' : 'fil-PH';
+    rec.interimResults = true; // 실시간 자막
+    rec.continuous = true;     // 말을 마칠 때까지 타이머로 끊지 않음
+    rec.maxAlternatives = 1;
+
+    rec.onresult = (e) => {
+      if (L.done) return;
+      let interim = '';
+      let finalText = '';
+      try {
+        const startIdx = typeof e.resultIndex === 'number' ? e.resultIndex : 0;
+        const results = e.results || [];
+        for (let i = startIdx; i < results.length; i++) {
+          const r = results[i];
+          const t = r && r[0] && r[0].transcript ? r[0].transcript : '';
+          if (!t) continue;
+          if (r.isFinal) finalText += t + ' ';
+          else interim += t + ' ';
+        }
+      } catch (err) { /* 무시 */ }
+      if (finalText.trim()) {
+        L.interim = (L.interim ? L.interim + ' ' : '') + finalText.trim();
+        L.interim = L.interim.trim();
+        finish(L.interim);
+        return;
+      }
+      if (interim.trim()) {
+        L.interim = interim.trim();
+        L.restart = 0;
+        setLiveCaptionText(L.interim);
+      }
+    };
+
+    rec.onerror = (ev) => {
+      if (L.done) return;
+      const err = (ev && ev.error) || 'unknown';
+      if (err === 'aborted') return;
+      if (err === 'no-speech') {
+        L.fatal = true;
+        if (L.interim) { finish(L.interim); }
+        else { finish(''); toast('소리가 들리지 않았어요 — 다시 눌러 말씀해 주세요', 2600); }
+        return;
+      }
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        L.fatal = true;
+        finish('');
+        toast('마이크 권한이 필요해요 — 주소창의 자물쇠에서 마이크를 허용해 주세요', 4200);
+        return;
+      }
+      if (err === 'audio-capture') {
+        L.fatal = true;
+        finish('');
+        toast('마이크를 찾지 못했어요 — 기기 마이크를 확인해 주세요', 3200);
+        return;
+      }
+      if (err === 'network') {
+        L.fatal = true;
+        finish('');
+        toast('음성인식 서버에 연결하지 못했어요 — 인터넷 연결을 확인하고 다시 눌러 주세요', 3600);
+        return;
+      }
+      L.fatal = true;
+      finish('');
+      toast(`음성인식 오류(${err}) — 다시 눌러 말씀해 주세요`, 3000);
+    };
+
+    rec.onend = () => {
+      if (L.done || L.recog !== rec) return;
+      if (L.fatal) { finish(''); return; }
+      // 인식된 문장이 있으면 그대로 마무리 (실제 인식된 문장만 사용)
+      if (L.interim) { finish(L.interim); return; }
+      // 아직 말이 없으면 사용자가 누른 상태를 유지하며 자동 재시작 (시간 제한 없음)
+      if (L.restart >= 8) {
+        finish('');
+        toast('소리가 들리지 않아 듣기를 멈췄어요 — 다시 눌러 말씀해 주세요', 2600);
+        return;
+      }
+      L.restart += 1;
+      setTimeout(() => { if (!L.done && state.listening === L) startRec(); }, 300);
+    };
+
+    try {
       rec.start();
       L.recog = rec;
-    } catch (e) { /* 실패하면 타이머만으로 동작 */ }
-  }
+    } catch (e) {
+      if (L.restart < 2) {
+        L.restart += 1;
+        setTimeout(() => { if (!L.done && state.listening === L) startRec(); }, 350);
+      } else {
+        finish('');
+        toast('음성인식을 시작하지 못했어요 — 다시 눌러 주세요', 2800);
+      }
+    }
+  };
 
-  // 2.5초 테스트 모드: 결과가 없으면 상황별 시연 문장을 바로 추가
-  L.timer = setTimeout(finishWithDemo, PROVIDER_CONFIG.speech.demoListenMs);
+  startRec();
 }
 
 /* ============================================================
@@ -819,14 +996,39 @@ function summaryToText(lines) {
   return `[GDI 메디컬 통역 · 3줄 요약]\n${fmtDateTime(new Date())} · ${mode.label} · 대화 ${state.messages.length}개\n\n🇰🇷 한국어\n${ko}\n\n🇵🇭 Tagalog\n${tl}`;
 }
 
-function openSummary() {
+function splitSummaryLines(text, fallback) {
+  const arr = String(text || '').split(/\r?\n/).map((s) => s.replace(/^\s*(?:\d+[.)]|[-•])\s*/, '').trim()).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < 3; i++) out.push(arr[i] || fallback[i] || '');
+  return out;
+}
+
+async function openSummary() {
+  const mode = MODES[state.mode];
   const lines = buildSummary();
   state.summaryLines = lines;
   renderSummary(lines);
-  els.summaryMeta.textContent = `${fmtDateTime(new Date())} · ${MODES[state.mode].icon} ${MODES[state.mode].label} · 대화 ${state.messages.length}개`;
+  els.summaryMeta.textContent = `${fmtDateTime(new Date())} · ${mode.icon} ${mode.label} · 대화 ${state.messages.length}개`;
   els.summaryBackdrop.hidden = false;
   els.summaryModal.hidden = false;
   closePhrases();
+  // 라이브 서버가 있으면 Gemini 3줄 요약으로 덮어씁니다(실패하면 위 로컬 요약 유지).
+  const url = summarizeEndpoint();
+  const hasTalk = state.messages.some((m) => !m.noMatch);
+  if (!url || !hasTalk) return;
+  try {
+    const data = await requestSummarize(state.mode, state.messages);
+    const aiLines = lines.map((l, i) => {
+      const ko = splitSummaryLines(data.ko, lines.map((x) => x.ko))[i];
+      const tl = splitSummaryLines(data.tl, lines.map((x) => x.tl))[i];
+      return Object.assign({}, l, { ko, tl });
+    });
+    state.summaryLines = aiLines;
+    renderSummary(aiLines);
+    els.summaryMeta.textContent = `${fmtDateTime(new Date())} · ${mode.icon} ${mode.label} · 대화 ${state.messages.length}개 · ✨ Gemini 3줄 요약`;
+  } catch (e) {
+    toast('AI 요약을 불러오지 못해 대화 기준으로 정리했어요', 2600);
+  }
 }
 function closeSummary() {
   els.summaryBackdrop.hidden = true;
@@ -942,9 +1144,7 @@ function bindEvents() {
     }
     const fromLang = /[\uAC00-\uD7A3]/.test(text) ? 'ko' : 'tl';
     els.textInput.value = '';
-    const entry = lookupEntry(text, fromLang);
-    if (entry) addEntryMessage(entry, fromLang, 'input');
-    else addNoMatchMessage(fromLang, text);
+    processUtterance(fromLang, text, 'input');
   });
   els.textInput.addEventListener('animationend', () => els.textInput.classList.remove('shake'));
 
@@ -959,7 +1159,7 @@ function bindEvents() {
     else if (!els.phrasesSheet.hidden) closePhrases();
   });
 
-  // 탭이 백그라운드로 가면 듣기 취소(엉뚱한 시연 문장 방지)
+  // 탭이 백그라운드로 가면 듣기 취소
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) cancelListening();
   });
@@ -971,6 +1171,7 @@ function bindEvents() {
 function init() {
   getDictionary();
   bindEvents();
+  applyProviderBadge();
   setMode('hospital', { silent: true });
   els.phraseCount.textContent = String(MODES.hospital.phrases.length);
   loadSampleConversation();
@@ -982,4 +1183,4 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else init();
 
 /* 검수(QA)용으로 상태를 살짝 열어 둡니다 (읽기 전용 목적) */
-window.__GDI_INTERP__ = { state, MODES, PROVIDER_CONFIG, lookupEntry, buildSummary };
+window.__GDI_INTERP__ = { state, MODES, PROVIDER_CONFIG, lookupEntry, buildSummary, isLiveConnected, translateEndpoint, summarizeEndpoint, processUtterance };

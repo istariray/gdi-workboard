@@ -4,8 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0F2942" />
-<meta name="description" content="GDI Medical Interpreter — 병원·은행·보험 현장에서 쓰는 한국어 ↔ 타갈로그어·영어 양방향 통역 도우미 (1차 데모)" />
-<title>GDI 메디컬 통역 — 현장 통역 도우미 (데모)</title>
+<meta name="description" content="GDI Medical Interpreter — 병원·은행·보험 현장에서 쓰는 한국어 ↔ 타갈로그어·영어 양방향 현장 통역 도우미" />
+<title>GDI 메디컬 통역 — 현장 통역 도우미</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F2942'/%3E%3Crect x='13' y='6' width='6' height='20' rx='2' fill='white'/%3E%3Crect x='6' y='13' width='20' height='6' rx='2' fill='white'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="styles.css" />
 </head>
@@ -25,7 +25,7 @@
         </div>
       </div>
       <div class="status-row">
-        <span class="status-badge" id="statusBadge"><span class="dot" aria-hidden="true"></span>데모 모드 · API 연결 대기</span>
+        <span class="status-badge is-live" id="statusBadge"><span class="dot" aria-hidden="true"></span>실시간 번역 · Gemini 연결됨</span>
         <button type="button" class="btn-summary-top" id="summaryTopBtn" aria-label="통역을 마치고 3줄 요약 카드 보기">📝 3줄 요약</button>
       </div>
     </header>
@@ -55,6 +55,12 @@
       </div>
     </section>
 
+    <!-- ===== 실시간 자막 배너 (마이크로 듣는 동안 인식 중인 문장) ===== -->
+    <section class="live-caption" id="liveCaption" hidden role="status" aria-live="polite" aria-label="실시간 인식 중인 문장">
+      <span class="live-caption-tag" id="liveCaptionTag"><span class="live-dot" aria-hidden="true"></span>🎙 듣는 중</span>
+      <p class="live-caption-text is-placeholder" id="liveCaptionText">말씀하세요…</p>
+    </section>
+
     <!-- ===== 중앙 실시간 대화창 ===== -->
     <section class="chat" id="chat" aria-label="통역 대화창" aria-live="polite"></section>
 
@@ -65,8 +71,8 @@
           ⚡ 자주 쓰는 말 <span class="count-pill" id="phraseCount">10</span>
         </button>
         <form class="input-form" id="inputForm" autocomplete="off">
-          <label class="sr-only" for="textInput">직접 입력 테스트</label>
-          <input id="textInput" type="text" placeholder="직접 입력 테스트" maxlength="120" enterkeyhint="send" />
+          <label class="sr-only" for="textInput">직접 입력 (한국어 또는 Tagalog/English)</label>
+          <input id="textInput" type="text" placeholder="직접 입력 (한국어 / Tagalog)" maxlength="500" enterkeyhint="send" />
           <button type="submit" class="btn-send" id="sendBtn" aria-label="입력한 문장 보내기">➤</button>
         </form>
       </div>
@@ -103,7 +109,7 @@
     <section class="summary-modal" id="summaryModal" role="dialog" aria-modal="true" aria-labelledby="summaryTitle" hidden>
       <header class="summary-head">
         <div class="summary-title-wrap">
-          <span class="summary-kicker">통역 종료 · 데모 요약</span>
+          <span class="summary-kicker">통역 종료 · 3줄 요약</span>
           <h2 id="summaryTitle">📝 오늘 통역 3줄 요약</h2>
           <p class="summary-meta" id="summaryMeta"></p>
         </div>
@@ -119,7 +125,7 @@
           <ol id="summaryTlList"></ol>
         </article>
       </div>
-      <p class="summary-note">※ 데모 모드에서는 지금까지 나눈 대화 내용을 기준으로 자동 정리했어요.</p>
+      <p class="summary-note">※ 지금까지 나눈 대화를 기준으로 정리했어요. (Gemini 연결 시 AI 요약으로 다듬어요)</p>
       <footer class="summary-actions">
         <button type="button" class="btn-copy-summary" id="copySummaryBtn">📋 요약 복사하기</button>
         <button type="button" class="btn-reset" id="resetBtn">🗑 대화 초기화</button>

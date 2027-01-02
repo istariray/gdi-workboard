@@ -118,6 +118,10 @@ body {
   background: var(--emerald-soft); border: 1px solid var(--emerald-border);
   padding: 4px 10px; border-radius: 999px; white-space: nowrap;
 }
+.status-badge.is-live {
+  color: #fff; background: var(--emerald); border-color: var(--emerald);
+}
+.status-badge.is-live .dot { background: #fff; }
 .status-badge .dot {
   width: 7px; height: 7px; border-radius: 50%; background: var(--emerald);
   animation: pulseDot 2s ease-out infinite;
@@ -244,6 +248,46 @@ body {
 .flip-card.is-empty .flip-sub { color: #94A3B8; }
 .flip-card.is-empty .flip-btn { opacity: .45; pointer-events: none; }
 
+/* ---------- 실시간 자막 배너 (듣는 중 인식 중인 문장) ---------- */
+.live-caption {
+  flex-shrink: 0;
+  margin: 8px 12px 0;
+  padding: 9px 12px 10px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1.5px solid var(--blue-border);
+  border-left: 5px solid var(--blue);
+  box-shadow: var(--shadow-sm);
+  animation: captionIn .18s ease-out;
+}
+@keyframes captionIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.live-caption.lang-tl { border-color: var(--orange-border); border-left-color: var(--orange); }
+.live-caption.is-busy { border-color: var(--emerald-border); border-left-color: var(--emerald); background: var(--emerald-soft); }
+.live-caption-tag {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 800; letter-spacing: .01em; line-height: 1.2;
+  color: var(--blue-dark);
+}
+.live-caption.lang-tl .live-caption-tag { color: var(--orange-dark); }
+.live-caption.is-busy .live-caption-tag { color: var(--emerald-dark); }
+.live-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  background: var(--blue);
+  animation: pulseDot 1.1s ease-out infinite;
+}
+.live-caption.lang-tl .live-dot { background: var(--orange); }
+.live-caption.is-busy .live-dot { display: none; }
+.live-caption-text {
+  margin: 4px 0 0;
+  font-size: 18px; font-weight: 800; line-height: 1.32; letter-spacing: -0.01em;
+  color: var(--navy); word-break: keep-all; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.live-caption-text.is-placeholder { font-size: 14px; font-weight: 600; color: var(--slate-400); }
+
 /* ---------- 대화창 ---------- */
 .chat {
   flex: 1 1 auto; min-height: 0;
@@ -323,7 +367,7 @@ body {
   font-size: 19px; font-weight: 800; line-height: 1.36; letter-spacing: -0.012em;
   color: var(--navy); word-break: keep-all; overflow-wrap: anywhere;
 }
-.bubble-translation.is-notice { font-size: 13px; font-weight: 600; color: var(--slate-500); line-height: 1.45; }
+.bubble-translation.is-notice { font-size: 13px; font-weight: 600; color: var(--slate-500); line-height: 1.45; white-space: pre-line; }
 .bubble-actions { display: flex; gap: 6px; margin-top: 8px; }
 .bubble-btn {
   display: inline-flex; align-items: center; gap: 3px;
