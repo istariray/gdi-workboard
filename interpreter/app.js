@@ -865,9 +865,8 @@ function startListening(lang) {
         }
       } catch (err) { /* 무시 */ }
       if (finalText.trim()) {
-        L.interim = (L.interim ? L.interim + ' ' : '') + finalText.trim();
-        L.interim = L.interim.trim();
-        finish(L.interim);
+        // 확정 결과는 그 구간의 전체 문장을 담고 있으므로 interim 을 덧붙이지 않음
+        finish(finalText.trim());
         return;
       }
       if (interim.trim()) {
